@@ -61,18 +61,18 @@
     let h = `<section class="hero"><div>
         <div class="kick">ICPC team notebook · визуальный индекс</div>
         <h1>Алго<span class="r">—</span><br>ритмы<br><span class="o">в движении</span></h1>
-        <p>${all.length} разделов нашего тимбука: идея, сложность, код на C++ и пошаговая изометрическая анимация. Ключевые шаги разобраны подробно — почему алгоритм делает именно это.</p>
+        <p>${all.length} разделов: два объяснения — простое и теоретическое, код на C++ и пошаговая изометрическая анимация (не меньше 20 шагов), где каждый важный шаг разобран подробно.</p>
         <div class="cta"><a class="pillgo" href="#segment-tree"><span class="ar">→</span>Начать с дерева отрезков</a><a class="ghost" href="#about">Как читать схемы</a></div></div>
       <div class="heroart"><div class="herostage" id="heroStage"></div></div></section>
       <div class="hstats"><div><b>${TB.length}</b><span>глав</span></div><div><b>${all.length}</b><span>разделов</span></div><div><b>${nVis}</b><span>анимаций</span></div><div><b>${nDeep}</b><span>с разбором шагов</span></div></div>
       <div class="marquee" aria-hidden="true"><div class="mtrack">${mq}${mq}</div></div>
-      <div class="idxhead"><div><div class="kick">Индекс</div><h2>Содержание</h2></div><p>Главы идут как в бумажном тимбуке. Внутри каждой — разделы с анимацией; «текст» — справочные разделы без пошагового алгоритма.</p></div>`;
+      <div class="idxhead"><div><div class="kick">Индекс</div><h2>Содержание</h2></div><p>Двенадцать глав — от базовых техник до потоков и геометрии. Внутри каждой — разделы с анимацией; «текст» — справочные разделы без пошагового алгоритма.</p></div>`;
     TB.forEach((c) => {
       h += `<div class="chrow"><div class="num">${chNum(c).padStart(2, "0")}</div><div><h3>${esc(chName(c))}</h3><div class="cnt">${c.sections.length} разделов</div></div><ol>`;
       c.sections.forEach((s, k) => (h += `<li><small>${String(k + 1).padStart(2, "0")}</small><a href="#${s.id}">${esc(s.title)}</a></li>`));
       h += "</ol></div>";
     });
-    h += `<footer class="foot"><div class="big">TEAMBOOK<i>/01</i></div><small>Тексты и код — из нашего ICPC-тимбука; темы по e-maxx.ru/algo, cp-algorithms.com (CC BY-SA 4.0) и usaco.guide.</small></footer>`;
+    h += `<footer class="foot"><div class="big">TEAMBOOK<i>/01</i></div><small>Алгоритмы для олимпиад и ICPC — по шагам, простыми словами и с формулами.</small></footer>`;
     $("#main").innerHTML = h;
     heroStart();
     document.title = "TEAMBOOK/01 — алгоритмы в движении";
@@ -80,12 +80,11 @@
 
   function about() {
     $("#main").innerHTML = `<div class="about"><div class="kick">02 · О проекте</div><h1>Как читать<br>схемы<i>.</i></h1><div class="prose">
-      <p>Сайт собран из нашего ICPC-тимбука: тексты разделов (Идея, Время, Память, Требования) и код на C++ взяты прямо из него. К каждому алгоритму добавлена пошаговая изометрическая анимация.</p>
+      <p>У каждого раздела два объяснения рядом: <b>«для чайников»</b> — на простом языке, с бытовыми аналогиями и без формул, и <b>«теория»</b> — определения, формулы, доказательство идеи и сложность. Ниже — код на C++ и пошаговая изометрическая анимация.</p>
       <p><b>Слева</b> — сцена из брусков: ячейки массивов лежат на подносе с индексами, вершины графов стоят на полу, деревья и графики функций стоят вертикально. Между шагами бруски переезжают, активный поднимается и подсвечивается красным, новые падают сверху, рёбра прорисовываются.</p>
       <p><b>Справа</b> — история шага: короткий заголовок, объяснение и, на важных шагах, блок <b>«Разбор шага»</b> — почему алгоритм делает именно это, какой инвариант держится, где обычно ошибаются. Такие шаги отмечены красной точкой на шкале шагов.</p>
       <p>Обозначения: <b>красный</b> — текущий элемент, <b>штриховка</b> — обрабатывается или входит в ответ, <b>точки</b> — уже обработано, <b>пунктир</b> — удалённое или рассматриваемое.</p>
-      <p>Управление: <kbd>←</kbd>/<kbd>→</kbd> — шаг, <kbd>Пробел</kbd> — воспроизведение, <kbd>/</kbd> — поиск. Во многих разделах можно ввести свои данные под шкалой шагов.</p>
-      <p>Источники тем: e-maxx.ru/algo, cp-algorithms.com (CC BY-SA 4.0), usaco.guide.</p></div></div>`;
+      <p>Управление: <kbd>←</kbd>/<kbd>→</kbd> — шаг, <kbd>Пробел</kbd> — воспроизведение, <kbd>/</kbd> — поиск. Во многих разделах можно ввести свои данные под шкалой шагов.</p></div></div>`;
     document.title = "О проекте · TEAMBOOK/01";
   }
 
@@ -101,10 +100,14 @@
     const note = facts(s.html);
     const head = `<div class="lhead"><div><div class="kick">${esc(chName(c))} · ${String(s.si + 1).padStart(2, "0")}/${String(c.sections.length).padStart(2, "0")}</div><h1>${esc(s.title)}</h1><div class="en">${esc(s.en)}</div></div>
         <a class="chip" href="#"><span class="b">${chNum(c).padStart(2, "0")}</span><div><b>${esc(chName(c))}</b><small>раздел ${s.si + 1} из ${c.sections.length}</small></div></a></div>`;
-    const theory = `<div class="card"><h3><span>Теория из тимбука</span></h3><div class="prose">${s.html}</div></div>`;
+    const ex = (window.EX || {})[s.id] || {};
+    const theory = `<section class="explain">
+        <div class="excol easy"><div class="exh"><span class="exn">A</span><div><b>Объяснение для чайников</b><small>простыми словами, без формул</small></div></div><div class="read">${ex.easy || ""}</div></div>
+        <div class="excol theo"><div class="exh"><span class="exn">B</span><div><b>Теория</b><small>определения, формулы, сложность</small></div></div><div class="read">${ex.theory || ""}${s.html ? `<div class="notes"><div class="nh">Коротко для контеста</div>${s.html}</div>` : ""}</div></div>
+      </section>`;
     const pager = `<div class="pager">${prev ? `<a href="#${prev.id}"><small>← назад</small><span>${esc(prev.title)}</span></a>` : "<span></span>"}
         ${next ? `<a class="next" href="#${next.id}"><small>далее →</small><span>${esc(next.title)}</span></a>` : "<span></span>"}</div>`;
-    $("#main").innerHTML = !spec ? `${head}<div class="textonly">${theory}${codes}</div>${pager}` : `
+    $("#main").innerHTML = !spec ? `${head}${theory}<div class="textonly">${codes}</div>${pager}` : `
       <div class="lesson">
         <div class="lmain">
           ${head}
@@ -133,9 +136,8 @@
           <div class="card legend"><h3><span>Обозначения</span></h3><ul>
             <li><i class="sw red"></i>текущий элемент</li><li><i class="sw hatch"></i>обрабатывается / входит в ответ</li>
             <li><i class="sw dots"></i>уже обработано</li><li><i class="sw white"></i>обычный элемент</li></ul></div>
-          ${theory}
         </aside>
-      </div>${pager}`;
+      </div>${theory}${pager}`;
     document.title = s.title + " · TEAMBOOK/01";
     $("#main").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => {
       const el = $("#code" + b.dataset.copy), done = (t) => { b.textContent = t; setTimeout(() => (b.textContent = "Копировать"), 1600); };

@@ -34,7 +34,7 @@
   });
 
   def("disjoint-set-union", {
-    kind: "лес", input: "0-1 2-3 1-3 4-5 6-7 5-7 3-7 0-6", hint: "объединения a-b; вершин 8 (0..7)",
+    kind: "лес", input: "0-1 2-3 1-3 4-5 6-7 5-7 3-7 0-6 2-5 1-7", hint: "объединения a-b; вершин 8 (0..7)",
     run(inp, F) {
       const ops = V.edges(inp).filter((e) => e.u < 8 && e.v < 8);
       const par = range(8), size = range(8).map(() => 1);
@@ -87,9 +87,9 @@
   });
 
   def("2d-fenwick-tree", {
-    kind: "сетка", input: "6 5", hint: "запрос префикса (x, y), 1 ≤ x, y ≤ 8",
+    kind: "сетка", input: "7 7 | 3 2", hint: "запрос префикса (x, y) | точка обновления (x, y), 1..8",
     run(inp, F) {
-      let [qx, qy] = nums(inp, [6, 5]); qx = Math.min(8, Math.max(1, qx)); qy = Math.min(8, Math.max(1, qy));
+      const [q0, u0] = inp.split("|"); let [qx, qy] = nums(q0, [7, 7]); let [ux, uy] = nums(u0, [3, 2]); ux = Math.min(8, Math.max(1, ux)); uy = Math.min(8, Math.max(1, uy)); qx = Math.min(8, Math.max(1, qx)); qy = Math.min(8, Math.max(1, qy));
       const blocks = (v) => { const r = []; while (v > 0) { r.push([v - (v & -v), v]); v -= v & -v; } return r; };
       const bx = blocks(qx), by = blocks(qy);
       const draw = (rects, cur, note) => (g) => {
@@ -108,6 +108,12 @@
         done.push([X, Y, "hatch"]);
       }
       F(`Всего ${bx.length} × ${by.length} = ${bx.length * by.length} ячеек покрыли прямоугольник без пересечений: O(log n · log m) на запрос.`, draw(done));
+      const up = (v) => { const r = []; while (v <= 8) { r.push([v - (v & -v), v]); v += v & -v; } return r; };
+      const ux_ = up(ux), uy_ = up(uy), du = [];
+      const draw2 = (rects) => (g) => { I.title(g, `add(${ux}, ${uy}): меняем все ячейки, чьи прямоугольники содержат точку`); const marks = {}; for (const [[xa, xb], [ya, yb], f] of rects) for (let x = xa; x < xb; x++) for (let y = ya; y < yb; y++) marks[`${y},${x}`] = f; marks[`${uy - 1},${ux - 1}`] = "black"; I.table(g, range(8).map(() => range(8).map(() => "")), { x: 230, y: 70, cw: 42, ch: 42, marks, colHead: range(8).map((i) => "x" + (i + 1)), rowHead: range(8).map((i) => "y" + (i + 1)) }); };
+      F(`Обновление точки (${ux}, ${uy}): по x идём i += lowbit(i): ${ux_.map((b) => b[1]).join(" → ")}; по y так же: ${uy_.map((b) => b[1]).join(" → ")}.`, draw2([]), "Ячейка t[X][Y] содержит точку ⇔ X получается из x прибавлением младших битов и Y — из y. Два вложенных цикла, по одному на координату.");
+      for (const X of ux_) for (const Y of uy_) { du.push([X, Y, "hatch"]); F(`t[${X[1]}][${Y[1]}] += дельта (прямоугольник x∈(${X[0]},${X[1]}], y∈(${Y[0]},${Y[1]}]).`, draw2(du.slice())); }
+      F(`Обновлено ${ux_.length}·${uy_.length} ячеек — тоже O(log n · log m).`, draw2(du));
     },
   });
 
@@ -129,7 +135,9 @@
       const draw = (marks, note) => { const tr = mk(marks); return (g) => { I.title(g, "Итеративное дерево отрезков: t[v] = t[2v] + t[2v+1], листья t[n+i] = a[i]"); stDraw(g, tr, { y: 70 }); if (note) I.caption(g, note); }; };
       const leaves = {}; for (let i = 0; i < n; i++) leaves[n + i] = "dots";
       F("Листья — элементы массива (индексы n…2n−1). Каждая внутренняя вершина v хранит сумму двух детей.", draw(leaves));
-      F("Строим снизу вверх: v = n−1 … 1. Корень t1 — сумма всего массива.", draw({ 1: "black" }));
+      const bm = { ...leaves };
+      for (let v = n - 1; v >= 1; v--) { bm[v] = "hatch"; F(`Строим снизу вверх: t${v} = t${2 * v} + t${2 * v + 1} = ${t[2 * v]} + ${t[2 * v + 1]} = ${t[v]}.`, draw({ ...bm, [v]: "black" }), v === n - 1 ? "В итеративной версии вершина v имеет детей 2v и 2v+1, корень — 1. Массив длины 2n, никаких указателей." : undefined); }
+      const query = (l, r) => {
       let L = l + n, R = r + n + 1, res = 0; const m = {};
       F(`Запрос суммы на [${l}, ${r}]: ставим l = ${L}, r = ${R} (полуинтервал [l, r) в листьях) и поднимаемся.`, draw({ [L]: "dots", [R - 1]: "dots" }));
       while (L < R) {
@@ -140,52 +148,64 @@
         L >>= 1; R >>= 1;
       }
       F(`Ответ: <b>${res}</b>. Заштрихованные вершины покрывают [${l}, ${r}] без пересечений — их O(log n).`, draw(m));
+      };
+      query(l, r);
       const pv = Math.max(0, Math.min(7, p)); let v = pv + n; t[v] = val; const mu = { [v]: "black" };
       F(`Присваивание a[${pv}] = ${val}: меняем лист t${v}.`, draw({ ...mu }));
       for (v >>= 1; v >= 1; v >>= 1) { t[v] = t[2 * v] + t[2 * v + 1]; mu[v] = "black"; F(`Пересчитываем предка t${v} = t${2 * v} + t${2 * v + 1} = ${t[v]}.`, draw({ ...mu })); }
       F("Обновление затронуло только путь лист → корень: O(log n).", draw(mu));
+      query(l, r);
     },
   });
 
   def("segment-tree-with-lazy-propagation", {
-    kind: "дерево", input: "1 2 3 4 5 6 7 8 | add 2 6 +3 | sum 4 7", hint: "массив (8) | add l r +x | sum l r",
+    kind: "дерево", input: "1 2 3 4 5 6 7 8 | add 2 6 +3 | sum 4 7 | add 0 3 +2 | sum 1 5", hint: "массив (8) | операции: add l r +x или sum l r",
     run(inp, F) {
       const parts = inp.split("|"); let a = nums(parts[0]).slice(0, 8); while (a.length < 8) a.push(0);
-      const ad = nums((parts[1] || "").replace(/[a-z+]/g, " "), [2, 6, 3]), qs = nums((parts[2] || "").replace(/[a-z]/g, " "), [4, 7]);
+      const ops = parts.slice(1).map((s) => ({ t: /add/.test(s) ? "add" : "sum", v: nums(s.replace(/[a-z+]/g, " ")) })).filter((o) => o.v.length >= 2).slice(0, 5);
+      if (!ops.length) ops.push({ t: "add", v: [2, 6, 3] }, { t: "sum", v: [4, 7] });
       const N = 8, sm = Array(16).fill(0), lz = Array(16).fill(0);
       const build = (v, l, r) => { if (l === r) { sm[v] = a[l]; return; } const m = (l + r) >> 1; build(2 * v, l, m); build(2 * v + 1, m + 1, r); sm[v] = sm[2 * v] + sm[2 * v + 1]; };
       build(1, 0, N - 1);
       const mk = (marks) => { const S = sm.slice(), Z = lz.slice(); const b = (v, l, r) => ({ label: S[v], top: Z[v] ? "lazy +" + Z[v] : "", sub: l === r ? "a" + l : `[${l},${r}]`, fill: marks[v], ch: l < r ? [b(2 * v, l, (l + r) >> 1), b(2 * v + 1, ((l + r) >> 1) + 1, r)] : [] }); return b(1, 0, N - 1); };
-      const draw = (marks, note) => { const tr = mk(marks); return (g) => { I.title(g, "Сумма в вершине; «lazy +x» — отложенное прибавление для всего поддерева"); stDraw(g, tr, { y: 80, h: 290 }); note && I.caption(g, note); }; };
-      F("Дерево сумм над массивом. Пока отложенных операций нет.", draw({}));
-      const [al, ar, ax] = ad; const m = {};
+      const draw = (marks) => { const tr = mk(marks); return (g) => { I.title(g, "Сумма в вершине; «lazy +x» — отложенное прибавление для всего поддерева"); stDraw(g, tr, { y: 80, h: 290 }); }; };
+      F("Дерево сумм над массивом: вершина [l, r] хранит сумму своего отрезка. Пока отложенных операций нет.", draw({}),
+        "Прибавить x на отрезке «честно» — значит обновить все листья, O(n). Ленивая идея: если отрезок вершины целиком внутри запроса, обновляем только её сумму (сумма += x·длина) и оставляем записку «детям потом прибавить x».");
       const apply = (v, l, r, x) => { sm[v] += x * (r - l + 1); lz[v] += x; };
-      const push = (v, l, r) => { if (lz[v]) { const md = (l + r) >> 1; apply(2 * v, l, md, lz[v]); apply(2 * v + 1, md + 1, r, lz[v]); F(`push: спускаем отложенное +${lz[v]} из вершины [${l},${r}] в детей.`, draw({ [v]: "dots", [2 * v]: "hatch", [2 * v + 1]: "hatch" })); lz[v] = 0; } };
-      const upd = (v, l, r) => {
-        if (r < al || ar < l) return;
-        if (al <= l && r <= ar) { apply(v, l, r, ax); m[v] = "black"; F(`[${l},${r}] целиком внутри [${al},${ar}]: прибавляем ${ax}·${r - l + 1} к сумме и ставим метку <b>lazy +${ax}</b>, детей не трогаем.`, draw({ ...m })); m[v] = "hatch"; return; }
-        push(v, l, r); const md = (l + r) >> 1; upd(2 * v, l, md); upd(2 * v + 1, md + 1, r); sm[v] = sm[2 * v] + sm[2 * v + 1];
-        m[v] = "dots"; F(`Пересчёт [${l},${r}] = ${sm[v]} из детей.`, draw({ ...m }));
-      };
-      F(`Операция <b>add(${al}, ${ar}, +${ax})</b>: спускаемся, пока отрезок вершины не окажется целиком внутри.`, draw({}));
-      upd(1, 0, N - 1);
-      const [ql, qr] = qs; let res = 0; const q = {};
-      const qry = (v, l, r) => {
-        if (r < ql || qr < l) return;
-        if (ql <= l && r <= qr) { res += sm[v]; q[v] = "hatch"; F(`[${l},${r}] внутри запроса: берём ${sm[v]}, сумма = ${res}.`, draw({ ...q })); return; }
-        push(v, l, r); const md = (l + r) >> 1; qry(2 * v, l, md); qry(2 * v + 1, md + 1, r);
-      };
-      F(`Запрос <b>sum(${ql}, ${qr})</b>. По пути вниз проталкиваем метки (push), чтобы дети были актуальны.`, draw({}));
-      qry(1, 0, N - 1);
-      F(`Ответ: <b>${res}</b>. И обновление, и запрос — O(log n): метки спускаются лениво, только когда нужно.`, draw(q));
+      let firstPush = true;
+      const push = (v, l, r) => { if (lz[v]) { const md = (l + r) >> 1; apply(2 * v, l, md, lz[v]); apply(2 * v + 1, md + 1, r, lz[v]); F(`push: спускаем отложенное +${lz[v]} из вершины [${l},${r}] в детей.`, draw({ [v]: "dots", [2 * v]: "hatch", [2 * v + 1]: "hatch" }), firstPush ? "Перед тем как идти в детей, записку надо передать им — иначе дети хранят устаревшие суммы. После push у вершины метка обнуляется." : undefined); firstPush = false; lz[v] = 0; } };
+      for (const op of ops) {
+        if (op.t === "add") {
+          const [al, ar, ax] = [op.v[0], op.v[1], op.v[2] ?? 1]; const m = {};
+          const upd = (v, l, r) => {
+            if (r < al || ar < l) return;
+            if (al <= l && r <= ar) { apply(v, l, r, ax); m[v] = "black"; F(`[${l},${r}] целиком внутри [${al},${ar}]: сумма += ${ax}·${r - l + 1}, метка <b>lazy +${ax}</b>, детей не трогаем.`, draw({ ...m })); m[v] = "hatch"; return; }
+            push(v, l, r); const md = (l + r) >> 1; upd(2 * v, l, md); upd(2 * v + 1, md + 1, r); sm[v] = sm[2 * v] + sm[2 * v + 1];
+            m[v] = "dots"; F(`Пересчёт [${l},${r}] = ${sm[v]} из детей.`, draw({ ...m }));
+          };
+          F(`Операция <b>add(${al}, ${ar}, +${ax})</b>: спускаемся, пока отрезок вершины не окажется целиком внутри.`, draw({}));
+          upd(1, 0, N - 1);
+        } else {
+          const [ql, qr] = op.v; let res = 0; const q = {};
+          const qry = (v, l, r) => {
+            if (r < ql || qr < l) return;
+            if (ql <= l && r <= qr) { res += sm[v]; q[v] = "hatch"; F(`[${l},${r}] внутри запроса: берём ${sm[v]}, сумма = ${res}.`, draw({ ...q })); return; }
+            push(v, l, r); const md = (l + r) >> 1; qry(2 * v, l, md); qry(2 * v + 1, md + 1, r);
+          };
+          F(`Запрос <b>sum(${ql}, ${qr})</b>. По пути вниз проталкиваем метки, чтобы дети были актуальны.`, draw({}));
+          qry(1, 0, N - 1);
+          F(`sum(${ql}, ${qr}) = <b>${res}</b>.`, draw(q));
+        }
+      }
+      F("И обновление, и запрос — O(log n): каждая вершина посещается, только если её отрезок пересекает границу запроса.", draw({}));
     },
   });
 
   def("merge-sort-tree", {
-    kind: "дерево", input: "5 1 4 8 2 7 3 6 | 1 6 4", hint: "массив (8) | l r x: сколько чисел ≤ x на [l, r]",
+    kind: "дерево", input: "5 1 4 8 2 7 3 6 | 1 6 4 | 0 7 5 | 2 5 6", hint: "массив (8) | запросы l r x: сколько чисел ≤ x на [l, r]",
     run(inp, F) {
-      const [a0, q0] = inp.split("|"); let a = nums(a0).slice(0, 8); while (a.length < 8) a.push(0);
-      let [l, r, x] = nums(q0, [1, 6, 4]);
+      const [a0, ...qq] = inp.split("|"); let a = nums(a0).slice(0, 8); while (a.length < 8) a.push(0);
+      const QS = qq.map((q) => nums(q)).filter((q) => q.length === 3).slice(0, 3); if (!QS.length) QS.push([1, 6, 4]);
       const tr = segTree(0, 7, (L, R) => a.slice(L, R + 1).sort((p, q) => p - q).join(" "));
       const draw = (fn, note) => { const t = copy(tr); walk(t, (n) => fn && fn(n)); return (g) => { I.title(g, "Каждая вершина хранит отсортированный список своего отрезка"); I.tree(g, t, { x: 10, y: 60, w: I.W - 20, h: 300, r: 17, boxes: true, bw: 0, size: 12 }); note && I.caption(g, note); }; };
       // boxes width: compute based on level
@@ -198,8 +218,11 @@
         walk(t, (n) => { const w = (I.W - 40) / Math.pow(2, lvl(n)) - 8; I.box(g, n._x - w / 2, n._y - 16, w, 32, n.label, { fill: n.fill || "white", size: 13, bold: !!n.fill }); if (n.note) I.text(g, n._x, n._y + 28, n.note, { size: 12, bold: true }); });
         note && I.caption(g, note);
       }; };
-      F("Строим как сортировку слиянием: список вершины — слияние списков детей. Память O(n log n).", drawB());
-      let res = 0; const hits = [];
+      F("Листья — отдельные элементы. Строим как сортировку слиянием снизу вверх.", drawB((n) => { if (n.l !== n.r) n.label = ""; }), "Список вершины — слияние (merge) отсортированных списков детей за линейное время. На каждом уровне в сумме n чисел, уровней log n — память и время построения O(n log n).");
+      const built = new Set();
+      [[0, 1], [2, 3], [4, 5], [6, 7], [0, 3], [4, 7], [0, 7]].forEach(([L0, R0]) => { built.add(L0 + "," + R0); F(`Сливаем детей вершины [${L0}, ${R0}]: ${a.slice(L0, R0 + 1).sort((p, q) => p - q).join(" ")}.`, drawB((n) => { if (n.l !== n.r && !built.has(n.l + "," + n.r)) n.label = ""; if (n.l === L0 && n.r === R0) n.fill = "black"; })); });
+      for (const [l, r, x] of QS) {
+      let res = 0;
       walk(tr, (n) => { if (l <= n.l && n.r <= r && !(n.l > 0 && false)) {} });
       const cover = []; (function go(n) { if (n.r < l || r < n.l) return; if (l <= n.l && n.r <= r) { cover.push(n); return; } n.ch.forEach(go); })(tr);
       F(`Запрос: сколько чисел ≤ ${x} на [${l}, ${r}]. Разбиваем отрезок на O(log n) вершин дерева.`, drawB((n) => { if (cover.some((c) => c.l === n.l && c.r === n.r)) n.fill = "dots"; }));
@@ -209,14 +232,15 @@
         F(`В вершине [${c.l}, ${c.r}] бинпоиском (upper_bound) находим ${k} чисел ≤ ${x}. Итого ${res}.`, drawB((n) => { const d = done.find((q) => q[0] === n.l && q[1] === n.r); if (d) { n.fill = "hatch"; n.note = "≤" + x + ": " + d[2]; } if (n.l === c.l && n.r === c.r) n.fill = "black"; }));
       }
       F(`Ответ: <b>${res}</b>. Время O(log² n) на запрос.`, drawB((n) => { const d = done.find((q) => q[0] === n.l && q[1] === n.r); if (d) { n.fill = "hatch"; n.note = "≤" + x + ": " + d[2]; } }));
+      }
     },
   });
 
   def("persistent-segment-tree", {
-    kind: "версии", input: "3 1 4 1 5 2 | 2 5 2", hint: "массив значений 0..7 | l r k: k-е по величине (с 1) на [l, r] (индексы с 1)",
+    kind: "версии", input: "3 1 4 1 5 2 6 0 | 2 5 2 | 1 8 4 | 3 7 1", hint: "массив значений 0..7 | l r k: k-е по величине (с 1) на [l, r] (индексы с 1)",
     run(inp, F) {
-      const [a0, q0] = inp.split("|"); const a = nums(a0).map((v) => Math.max(0, Math.min(7, v))).slice(0, 8);
-      let [ql, qr, k] = nums(q0, [2, 5, 2]);
+      const [a0, ...qq] = inp.split("|"); const a = nums(a0).map((v) => Math.max(0, Math.min(7, v))).slice(0, 8);
+      const QS = qq.map((q) => nums(q)).filter((q) => q.length === 3).slice(0, 3); if (!QS.length) QS.push([2, 5, 2]);
       // versions: count tree over values 0..7
       const nodes = [{ l: 0, r: 7, c: 0, L: -1, R: -1, ver: 0 }];
       const mkEmpty = (l, r) => { const id = nodes.length; nodes.push({ l, r, c: 0, L: -1, R: -1, ver: 0 }); if (l < r) { const m = (l + r) >> 1; nodes[id].L = mkEmpty(l, m); nodes[id].R = mkEmpty(m + 1, r); } return id; };
@@ -226,6 +250,7 @@
       const draw = (ver, marks, note) => { const t = toTree(roots[ver], ver, marks); return (g) => { I.title(g, `Версия ${ver}: дерево количеств по значениям после первых ${ver} элементов`); I.array(g, a, { x: 560, y: 44, cw: 30, ch: 28, base: 1, marks: Object.fromEntries(range(ver).map((i) => [i, "dots"])), idx: true }); I.tree(g, t, { x: 20, y: 110, w: I.W - 40, h: 280, r: 17 }); I.legend(g, [["black", "новые вершины этой версии"], ["white", "общие с прошлой версией (пунктирные рёбра)"]]); note && I.caption(g, note, I.W / 2, 440); }; };
       F("Версия 0 — пустое дерево: в каждой вершине количество чисел из её диапазона значений.", draw(0));
       a.forEach((x, i) => { roots.push(ins(roots[i], x, i + 1)); F(`Добавляем a${i + 1} = ${x}: копируем только путь корень → лист «${x}» (${4} новых вершин), остальные поддеревья <b>общие</b> с версией ${i}.`, draw(i + 1)); });
+      for (let [ql, qr, k] of QS) {
       ql = Math.max(1, Math.min(ql, a.length)); qr = Math.max(ql, Math.min(qr, a.length)); k = Math.max(1, Math.min(k, qr - ql + 1));
       let u = roots[qr], v = roots[ql - 1], kk = k; const path = {};
       const sorted = a.slice(ql - 1, qr).sort((x, y) => x - y);
@@ -236,13 +261,14 @@
       }
       path[u] = "black";
       F(`Пришли в лист: <b>${k}-е по величине = ${nodes[u].l}</b> (проверка: отсортировано ${sorted.join(" ")}). O(log C) на запрос.`, draw(qr, path));
+      }
     },
   });
 
   def("dynamic-segment-tree", {
-    kind: "дерево", input: "37 5 50 6 12", hint: "позиции 0..63, в которые добавляем +1 (вершины создаются лениво)",
+    kind: "дерево", input: "37 5 50 6 12 63 0 33 20 47 25 | 10 40", hint: "позиции 0..63, в которые добавляем +1 | запрос количества на [l, r]",
     run(inp, F) {
-      const ps = nums(inp).map((x) => Math.max(0, Math.min(63, x))).slice(0, 6);
+      const [p0, q0] = inp.split("|"); const ps = nums(p0).map((x) => Math.max(0, Math.min(63, x))).slice(0, 12); const [qa, qb] = nums(q0, [10, 40]);
       const root = { l: 0, r: 63, c: 0, ch: [null, null] };
       const draw = (hl, note) => { const conv = (n) => ({ label: n.c, sub: n.l === n.r ? "p" + n.l : `${n.l}-${n.r}`, fill: hl.has(n) ? "black" : undefined, ch: n.ch.filter(Boolean).map(conv) }); const t = conv(root); return (g) => { I.title(g, "Создаются только вершины на путях к затронутым позициям (диапазон 0..63)"); I.tree(g, t, { x: 10, y: 60, w: I.W - 20, h: 340, r: 15, size: 11 }); note && I.caption(g, note); }; };
       F("Вначале есть только корень [0, 63] — память не тратится на весь диапазон (он может быть 10⁹).", draw(new Set()));
@@ -253,11 +279,15 @@
         F(`add(${p}): идём от корня, создавая отсутствующих детей. Всего вершин: ${total}.`, draw(hl));
       }
       F(`Итого ${total} вершин вместо 127: O(q log C) памяти.`, draw(new Set()));
+      let cnt = 0; const seen = new Set();
+      F(`Запрос: сколько отмеченных позиций на [${qa}, ${qb}]? Обычный спуск, но отсутствующий ребёнок означает 0.`, draw(new Set()));
+      (function go(n) { if (!n || n.r < qa || qb < n.l) return; seen.add(n); if (qa <= n.l && n.r <= qb) { cnt += n.c; F(`[${n.l}, ${n.r}] целиком внутри: +${n.c}, итого ${cnt}.`, draw(new Set(seen))); return; } if (!n.ch[0] || !n.ch[1]) F(`[${n.l}, ${n.r}]: ${!n.ch[0] && !n.ch[1] ? "детей нет" : "одного ребёнка нет"} — там ни одной отметки, пропускаем.`, draw(new Set(seen))); go(n.ch[0]); go(n.ch[1]); })(root);
+      F(`Ответ: <b>${cnt}</b> (проверка: ${ps.filter((p) => p >= qa && p <= qb).length}).`, draw(seen));
     },
   });
 
   def("2d-range-queries", {
-    kind: "плоскость", input: "2 3, 5 7, 7 2, 8 8, 4 5, 6 4, 1 8, 9 5 | 3 3 8 7", hint: "точки x y | прямоугольник x1 y1 x2 y2",
+    kind: "плоскость", input: "2 3, 5 7, 7 2, 8 8, 4 5, 6 4, 1 8, 9 5, 3 6 | 3 3 8 7", hint: "точки x y | прямоугольник x1 y1 x2 y2",
     run(inp, F) {
       const [p0, q0] = inp.split("|"); const ps = p0.split(",").map((s) => nums(s)).filter((p) => p.length === 2);
       const [x1, y1, x2, y2] = nums(q0, [3, 3, 8, 7]);
@@ -274,36 +304,53 @@
       const shown = [];
       for (const [X, Y, s, f] of terms) { shown.push([X, Y, f, s + "P(" + X + "," + Y + ")"]); F(`${s} P(${X}, ${Y}) = ${cnt(X, Y)} точек в прямоугольнике [0..${X}] × [0..${Y}].`, draw(shown.slice())); }
       const ans = cnt(x2, y2) - cnt(x1 - 1, y2) - cnt(x2, y1 - 1) + cnt(x1 - 1, y1 - 1);
-      F(`Включения-исключения: <b>${ans}</b> точек внутри. P(X, Y) считаются сканирующей прямой по x с деревом Фенвика по y: O((n + q) log n).`, draw([]));
+      F(`Включения-исключения: <b>${ans}</b> точек внутри.`, draw([]), "Остаётся быстро отвечать на запросы P(X, Y) — «сколько точек левее X и ниже Y». Оффлайн это делает сканирующая прямая: идём по x слева направо, добавляем точки в дерево Фенвика по y и отвечаем на запросы, когда прямая доходит до их X.");
+      const evs = [...ps.map(([x, y]) => ({ x, y, pt: 1 })), ...terms.map(([X, Y, sg]) => ({ x: X, y: Y, sg }))].sort((p, q) => p.x - q.x || (q.pt || 0) - (p.pt || 0));
+      const cntY = Array(11).fill(0), answered = [];
+      const sw = (X, hl) => { const cy = cntY.slice(), an = answered.slice(); return (g) => {
+        const A = I.axes(g, { xr: [0, 10], yr: [0, 10], x: 120, y: 30, w: 330, h: 330, step: 1 });
+        I.seg(g, A, X, 0, X, 10, { sw: 2.5, dash: "6 4" });
+        ps.forEach(([x, y]) => I.pt(g, A, x, y, { fill: x <= X ? "black" : "white", r: 6 }));
+        if (hl) I.poly(g, A, [[0, 0], [hl.x, 0], [hl.x, hl.y], [0, hl.y]], { fill: "hatch", sw: 1.5, opacity: 0.6 });
+        I.table(g, [range(11), cy], { x: 480, y: 60, cw: 28, ch: 30, rowHead: ["y", "cnt"], size: 11, marks: hl && hl.pt ? { ["1," + hl.y]: "black" } : {} });
+        V.lines(g, 480, 170, an, { size: 13 });
+      }; };
+      for (const e of evs) {
+        if (e.pt) { cntY[e.y]++; F(`Прямая x = ${e.x}: добавляем точку (${e.x}, ${e.y}) — cnt[${e.y}]++ в Фенвике по y.`, sw(e.x, e)); }
+        else { const v = cntY.slice(0, Math.max(0, e.y) + 1).reduce((a, b) => a + b, 0); answered.push(`${e.sg}P(${e.x},${e.y}) = ${v}`); F(`Запрос P(${e.x}, ${e.y}): все точки с x ≤ ${e.x} уже добавлены, префиксная сумма cnt[0..${e.y}] = ${v}.`, sw(e.x, e)); }
+      }
+      F(`Итог: ${answered.join(", ")} → <b>${ans}</b>. O((n + q) log n).`, sw(10));
     },
   });
 
   def("segment-tree-beats", {
-    kind: "столбики", input: "7 2 9 4 8 3 6 5 | 5", hint: "массив (8) | x для операции a[i] = min(a[i], x) на всём массиве",
+    kind: "столбики", input: "7 2 9 4 8 3 6 5 | 6 4", hint: "массив (8) | значения x для операций a[i] = min(a[i], x) на всём массиве",
     run(inp, F) {
-      const [a0, q0] = inp.split("|"); let a = nums(a0).slice(0, 8); while (a.length < 8) a.push(1); const x = nums(q0, [5])[0];
+      const [a0, q0] = inp.split("|"); let a = nums(a0).slice(0, 8); while (a.length < 8) a.push(1); const xs = nums(q0, [6, 4]).slice(0, 3);
       const info = (l, r) => { const s = a.slice(l, r + 1), mx = Math.max(...s), se = Math.max(-Infinity, ...s.filter((v) => v < mx)), c = s.filter((v) => v === mx).length; return { mx, se, c }; };
-      const draw = (marks, note, after) => { const aa = a.slice(); const t = segTree(0, 7, (l, r) => { const q = info(l, r); return q.mx; }); walk(t, (n) => { const q = info(n.l, n.r); n.sub = n.l === n.r ? "" : "2-й " + (q.se === -Infinity ? "–" : q.se); n.fill = marks[n.l + "," + n.r]; }); return (g) => {
+      let x = xs[0];
+      const draw = (marks) => { const aa = a.slice(), X = x; const t = segTree(0, 7, (l, r) => info(l, r).mx); walk(t, (n) => { const q = info(n.l, n.r); n.sub = n.l === n.r ? "" : "2-й " + (q.se === -Infinity ? "–" : q.se); n.fill = marks[n.l + "," + n.r]; }); return (g) => {
         I.title(g, "В вершине: максимум (в круге) и второй максимум (подпись)");
         I.tree(g, t, { x: 20, y: 60, w: I.W - 40, h: 170, r: 16, size: 12 });
         const B = I.bars(g, aa, { x: 40, y: 290, w: I.W - 80, h: 150, idx: false });
-        const yx = B.base - x * B.scale; I.line(g, 30, yx, I.W - 30, yx, { dash: true, sw: 2 }); I.text(g, I.W - 34, yx - 10, "x = " + x, { anchor: "end", size: 13, bold: true, halo: true });
-        note && I.caption(g, note, I.W / 2, 480);
+        const yx = B.base - X * B.scale; I.line(g, 30, yx, I.W - 30, yx, { dash: true, sw: 2 }); I.text(g, I.W - 34, yx - 10, "x = " + X, { anchor: "end", size: 13, bold: true, halo: true });
       }; };
-      F(`Операция chmin(x = ${x}) на всём массиве. Пунктир — уровень x.`, draw({}));
-      const steps = [];
-      (function go(l, r) {
-        const q = info(l, r);
-        if (q.mx <= x) { steps.push([l, r, "dots", `[${l},${r}]: max = ${q.mx} ≤ x — ничего не меняется, <b>выходим</b>.`]); return; }
-        if (q.se < x) { steps.push([l, r, "black", `[${l},${r}]: второй максимум ${q.se === -Infinity ? "–" : q.se} < x < max ${q.mx} — меняются только ${q.c} максимум(а): сумма −= ${q.c}·(${q.mx}−${x}), ставим метку и <b>выходим</b>.`]); for (let i = l; i <= r; i++) if (a[i] === q.mx) a[i] = x; return; }
-        steps.push([l, r, "hatch", `[${l},${r}]: второй максимум ${q.se} ≥ x — разных затронутых значений несколько, спускаемся в детей.`]);
-        const m = (l + r) >> 1; go(l, m); go(m + 1, r);
-      })(0, 7);
-      // replay: we need a snapshots of array per step; recompute
-      const orig = nums(inp.split("|")[0]).slice(0, 8); while (orig.length < 8) orig.push(1);
-      a = orig.slice(); const marks = {};
-      for (const [l, r, f, t] of steps) { marks[l + "," + r] = f; if (f === "black") for (let i = l; i <= r; i++) { const mx = Math.max(...a.slice(l, r + 1)); if (a[i] === mx) a[i] = x; } F(t, draw({ ...marks })); }
-      F("Все значения ≤ x. Амортизированно O((n + q) log n) для chmin + sum (и O(log²) с add): каждый спуск уменьшает число различных значений.", draw(marks));
+      F("Нужна операция «a[i] = min(a[i], x) на отрезке» вместе с суммой. Обычная ленивая метка не работает: новое значение зависит от старого по-разному в разных листьях.", draw({}),
+        "Segment tree beats хранит в вершине максимум, второй максимум (строго меньше) и число максимумов. Если x лежит между вторым максимумом и максимумом, то меняются только максимумы, и все на одно и то же значение — это можно сделать лениво.");
+      for (const X of xs) {
+        x = X; const marks = {};
+        F(`Операция chmin(x = ${x}) на всём массиве. Пунктир — уровень x.`, draw({}));
+        (function go(l, r) {
+          const q = info(l, r);
+          if (q.mx <= x) { marks[l + "," + r] = "dots"; F(`[${l},${r}]: max = ${q.mx} ≤ x — ничего не меняется, <b>выходим</b>.`, draw({ ...marks })); return; }
+          if (q.se < x) { for (let i = l; i <= r; i++) if (a[i] === q.mx) a[i] = x; marks[l + "," + r] = "black"; F(`[${l},${r}]: второй максимум ${q.se === -Infinity ? "–" : q.se} < x < max ${q.mx} — меняются только ${q.c} максимум(а): сумма −= ${q.c}·(${q.mx}−${x}), ставим метку и <b>выходим</b>.`, draw({ ...marks })); return; }
+          marks[l + "," + r] = "hatch"; F(`[${l},${r}]: второй максимум ${q.se} ≥ x — разных затронутых значений несколько, спускаемся в детей.`, draw({ ...marks }));
+          const m = (l + r) >> 1; go(l, m); go(m + 1, r);
+        })(0, 7);
+        F(`После chmin(${x}) все значения ≤ ${x}.`, draw(marks));
+      }
+      F("Амортизированно O((n + q) log n) для chmin + sum (и O(log²) с add): каждый «лишний» спуск уменьшает число различных значений в вершине.", draw({}),
+        "Потенциал — суммарное число различных значений по всем вершинам дерева. Спуск в детей происходит только когда x ≤ второго максимума, и тогда максимум и второй максимум сливаются — потенциал уменьшается.");
     },
   });
 
@@ -321,10 +368,10 @@
       };
       F(`Массив делим на блоки длины ${B}. Запрос [${l}, ${r}] = хвост слева + целые блоки + хвост справа.`, draw({}, {}));
       const m = {}, bm = {}; let s = 0, i = l;
-      while (i <= r) { if (i % B === 0 && i + B - 1 <= r) { bm[i / B] = "hatch"; s += blocks[i / B]; i += B; } else { m[i] = "dots"; s += a[i]; i++; } }
+      while (i <= r) { if (i % B === 0 && i + B - 1 <= r) { bm[i / B] = "hatch"; s += blocks[i / B]; F(`Блок ${i / B} целиком внутри: берём готовую сумму ${blocks[i / B]}. Итого ${s}.`, draw({ ...m }, { ...bm })); i += B; } else { m[i] = "dots"; s += a[i]; F(`Позиция ${i} в неполном блоке: прибавляем a[${i}] = ${a[i]}. Итого ${s}.`, draw({ ...m }, { ...bm })); i++; } }
       F(`Точками — отдельные элементы хвостов, штриховкой — целые блоки. Сумма = <b>${s}</b>, O(√n) на запрос.`, draw(m, bm));
       // Mo's ordering
-      const rnd = I.rng(7), Q = range(9).map(() => { const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n); return [Math.min(x, y), Math.max(x, y)]; });
+      const rnd = I.rng(7), Q = range(14).map(() => { const x = Math.floor(rnd() * n), y = Math.floor(rnd() * n); return [Math.min(x, y), Math.max(x, y)]; });
       const ord = Q.map((q, i) => i).sort((p, q) => { const bp = Math.floor(Q[p][0] / B), bq = Math.floor(Q[q][0] / B); return bp !== bq ? bp - bq : bp & 1 ? Q[q][1] - Q[p][1] : Q[p][1] - Q[q][1]; });
       const plot = (k, note) => (g) => {
         const A = I.axes(g, { xr: [0, n], yr: [0, n], x: 220, y: 40, w: 380, h: 380, xl: "l", yl: "r", step: B });
@@ -341,9 +388,9 @@
   });
 
   def("treap", {
-    kind: "декартово дерево", input: "a b c d e f g | 2 5", hint: "элементы | развернуть отрезок [l, r] (с 0)",
+    kind: "декартово дерево", input: "a b c d e f g h i j k l | 2 5 | 0 6 | 3 9", hint: "элементы | отрезки [l, r] (с 0) для разворота",
     run(inp, F) {
-      const [a0, q0] = inp.split("|"); const vals = a0.trim().split(/\s+/).slice(0, 9); let [L, R] = nums(q0, [2, 5]);
+      const [a0, ...qq] = inp.split("|"); const vals = a0.trim().split(/\s+/).slice(0, 12); const RV = qq.map((q) => nums(q)).filter((q) => q.length === 2).slice(0, 3); if (!RV.length) RV.push([2, 5]);
       const rnd = I.rng(11); let id = 0;
       const mk = (v) => ({ v, p: Math.floor(rnd() * 90) + 10, sz: 1, rev: false, l: null, r: null, id: id++ });
       const sz = (t) => (t ? t.sz : 0), upd = (t) => { if (t) t.sz = 1 + sz(t.l) + sz(t.r); };
@@ -362,6 +409,7 @@
       const cloneT = (t) => (t ? { ...t, l: cloneT(t.l), r: cloneT(t.r) } : null);
       let root = null; const steps = [];
       for (const v of vals) { root = merge(root, mk(v)); F(`Добавляем «${v}» в конец: merge(дерево, новая вершина). Вершина поднимается, пока её приоритет больше родительского.`, draw([[cloneT(root), (t) => (t.v === v ? "black" : undefined)]])); }
+      for (let [L, R] of RV) {
       L = Math.max(0, Math.min(L, vals.length - 1)); R = Math.max(L, Math.min(R, vals.length - 1));
       let [A, B] = split(root, L); let [M, C] = split(B, R - L + 1);
       F(`split по позициям ${L} и ${R + 1}: три дерева — левая часть, отрезок [${L}, ${R}] и правая часть. O(log n) каждое.`, draw([[cloneT(A)], [cloneT(M), () => "hatch"], [cloneT(C)]]));
@@ -369,11 +417,12 @@
       F("Разворот отрезка — это просто флаг <b>rev</b> в корне среднего дерева: дети меняются местами лениво, при следующем push.", draw([[cloneT(A)], [cloneT(M), (t) => (t.rev ? "black" : "hatch")], [cloneT(C)]]));
       root = merge(merge(A, M), C);
       F(`merge обратно: порядок «${inorder(cloneT(root)).join(" ")}» — отрезок развёрнут. Все операции O(log n) в среднем.`, draw([[cloneT(root)]]));
+      }
     },
   });
 
   def("randomized-meldable-heap", {
-    kind: "кучи", input: "3 9 12 7 | 1 5 8 20", hint: "элементы первой кучи | второй кучи (min-куча)",
+    kind: "кучи", input: "3 9 12 7 15 | 1 5 8 20 11", hint: "элементы первой кучи | второй кучи (min-куча)",
     run(inp, F) {
       const [a0, b0] = inp.split("|"); const rnd = I.rng(5);
       let flips = [];
@@ -381,20 +430,24 @@
       const build = (xs) => { let h = null; xs.forEach((v) => (h = meld(h, { v, l: null, r: null }, []))); return h; };
       const cl = (t) => (t ? { ...t, l: cl(t.l), r: cl(t.r) } : null);
       const conv = (t, hl) => { if (!t) return null; const ch = [t.l, t.r].filter(Boolean).map((c) => conv(c, hl)); return { label: t.v, fill: hl && hl.has(t.v) ? "hatch" : undefined, ch }; };
-      const h1 = build(nums(a0).slice(0, 6)), h2 = build(nums(b0).slice(0, 6));
       const draw = (ts, note) => { const cs = ts.map(([t, hl]) => conv(t, hl)); return (g) => { I.title(g, "Min-куча: значение родителя ≤ значений детей"); const w = (I.W - 40) / cs.length; cs.forEach((t, i) => t && I.tree(g, t, { x: 20 + i * w, y: 80, w, h: 280, r: 18 })); note && I.caption(g, note); }; };
+      let h1 = null, h2 = null;
+      nums(a0).slice(0, 6).forEach((v, i) => { h1 = meld(h1, { v, l: null, r: null }, []); F(`Первая куча: push(${v}) = meld(куча, вершина ${v}).`, draw([[cl(h1), new Set([v])], [cl(h2)]]), i === 0 ? "Вставка — это слияние кучи с кучей из одной вершины. Отдельной логики «просеивания» не нужно." : undefined); });
+      nums(b0).slice(0, 6).forEach((v) => { h2 = meld(h2, { v, l: null, r: null }, []); F(`Вторая куча: push(${v}).`, draw([[cl(h1)], [cl(h2), new Set([v])]])); });
       F("Две кучи-дерева. Слияние (meld) — единственная основная операция: push = meld с одной вершиной, pop = meld детей корня.", draw([[cl(h1)], [cl(h2)]]));
       const log = []; const res = meld(cl(h1), cl(h2), log);
       log.forEach(([a, b, s], i) => F(`meld: меньший корень <b>${a}</b> остаётся сверху, кучу с корнем ${b} рекурсивно сливаем со <b>${s ? "левым" : "правым"}</b> ребёнком (выбор — монетка).`, draw([[cl(res), new Set([a])]])));
-      F("Ожидаемая глубина случайного спуска — O(log n), поэтому meld, push и pop работают за O(log n) в среднем.", draw([[cl(res)]]));
+      let hp = res;
+      for (let t = 0; t < 2 && hp; t++) { const mn = hp.v; F(`pop: минимум — корень ${mn}. Удаляем его…`, draw([[cl(hp), new Set([mn])]])); hp = meld(hp.l, hp.r, []); F(`…и сливаем двух его детей: новый корень ${hp ? hp.v : "—"}.`, draw([[cl(hp)]])); }
+      F("Ожидаемая глубина случайного спуска — O(log n), поэтому meld, push и pop работают за O(log n) в среднем.", draw([[cl(hp)]]), "Спуск идёт по случайной ветке, а ожидаемая длина случайного пути вниз в любом бинарном дереве из n вершин не больше log₂(n + 1).");
     },
   });
 
   def("wavelet-tree", {
-    kind: "дерево", input: "3 6 1 7 2 5 0 4 | 1 6 3", hint: "массив значений 0..7 | l r k: k-е наименьшее на [l, r] (k с 1)",
+    kind: "дерево", input: "3 6 1 7 2 5 0 4 | 1 6 3 | 0 7 5 | 2 4 1 | 3 7 2", hint: "массив значений 0..7 | запросы l r k: k-е наименьшее на [l, r] (k с 1)",
     run(inp, F) {
-      const [a0, q0] = inp.split("|"); const a = nums(a0).map((v) => Math.max(0, Math.min(7, v))).slice(0, 10);
-      let [l, r, k] = nums(q0, [1, 6, 3]); l = Math.max(0, l); r = Math.min(a.length - 1, r); k = Math.max(1, Math.min(k, r - l + 1));
+      const [a0, ...qq] = inp.split("|"); const a = nums(a0).map((v) => Math.max(0, Math.min(7, v))).slice(0, 10);
+      const QS = qq.map((q) => nums(q)).filter((q) => q.length === 3).slice(0, 4); if (!QS.length) QS.push([1, 6, 3]);
       const build = (seq, lo, hi) => { const n = { lo, hi, seq, ch: [] }; if (lo < hi && seq.length) { const m = (lo + hi) >> 1; n.ch = [build(seq.filter((v) => v <= m), lo, m), build(seq.filter((v) => v > m), m + 1, hi)]; } return n; };
       const root = build(a, 0, 7);
       const draw = (hl, note) => (g) => {
@@ -406,6 +459,9 @@
         note && I.caption(g, note);
       };
       F("Дерево вейвлетов: в каждой вершине — подпоследовательность (порядок сохраняется). Хранят префиксные счётчики «сколько ушло влево».", draw(new Map()));
+      [0, 1, 2].forEach((d) => { const hm = new Map(); walk(root, (n) => { if (Math.log2(8 / (n.hi - n.lo + 1)) === d && n.lo < n.hi) hm.set(n, [-1, -1, "dots"]); }); F(`Уровень ${d}: каждая вершина раскладывает свою последовательность на «≤ mid» и «> mid», сохраняя порядок.`, draw(hm), d === 0 ? "Это как один шаг устойчивой сортировки по старшему биту значения. Глубина дерева — log σ, где σ — число различных значений; память O(n log σ) или n log σ бит с битовыми векторами." : undefined); });
+      for (let [l, r, k] of QS) {
+      l = Math.max(0, l); r = Math.min(a.length - 1, r); k = Math.max(1, Math.min(k, r - l + 1));
       let n = root, L = l, R = r, kk = k; const hl = new Map();
       while (n.lo < n.hi) {
         const m = (n.lo + n.hi) >> 1, cntL = (i) => n.seq.slice(0, i).filter((v) => v <= m).length;
@@ -415,22 +471,26 @@
         else { const nl = L - cntL(L), nr = R + 1 - cntL(R + 1) - 1; kk -= inL; L = nl; R = nr; n = n.ch[1]; }
       }
       hl.set(n, [0, n.seq.length - 1, "black"]);
-      F(`Лист со значением <b>${n.lo}</b> — это ${k}-е наименьшее на [${l}, ${r}]. O(log σ) на запрос.`, draw(new Map(hl)));
+      F(`Лист со значением <b>${n.lo}</b> — это ${k}-е наименьшее на [${l}, ${r}] (проверка: ${a.slice(l, r + 1).sort((p, q) => p - q).join(" ")}).`, draw(new Map(hl)));
+      }
     },
   });
 
   def("count-min-sketch", {
-    kind: "таблица", input: "cat dog cat fox cat dog owl | cat", hint: "поток слов | слово для оценки частоты",
+    kind: "таблица", input: "cat dog cat fox cat dog owl bee cat fox dog cat ant cow | cat, dog, owl, ant", hint: "поток слов | слово для оценки частоты",
     run(inp, F) {
-      const [s0, q0] = inp.split("|"); const words = s0.trim().split(/\s+/).slice(0, 10), q = (q0 || "cat").trim();
+      const [s0, q0] = inp.split("|"); const words = s0.trim().split(/\s+/).slice(0, 16), QW = (q0 || "cat").split(",").map((w) => w.trim()).filter(Boolean).slice(0, 4);
       const D = 3, Wd = 8, T = range(D).map(() => Array(Wd).fill(0));
       const h = (w, i) => { let x = 7 + i * 131; for (const c of w) x = (x * (31 + 2 * i) + c.charCodeAt(0)) % 1000003; return x % Wd; };
       const draw = (marks, note) => { const t = T.map((r) => r.slice()); return (g) => { I.title(g, "d = 3 хеш-функции × w = 8 счётчиков"); I.table(g, t, { y: 110, cw: 64, ch: 56, marks, rowHead: ["h₁", "h₂", "h₃"], colHead: range(Wd) }); note && I.caption(g, note, I.W / 2, 400); }; };
       F("Count-min sketch оценивает частоты в потоке, используя O(d·w) памяти вместо словаря.", draw({}));
       for (const w of words) { const m = {}; range(D).forEach((i) => { T[i][h(w, i)]++; m[i + "," + h(w, i)] = "hatch"; }); F(`Пришло «${w}»: в каждой строке i увеличиваем счётчик в столбце h_i(«${w}»).`, draw(m)); }
+      for (const q of QW) {
       const m = {}, vals = range(D).map((i) => { m[i + "," + h(q, i)] = "black"; return T[i][h(q, i)]; });
       const real = words.filter((w) => w === q).length;
       F(`Оценка для «${q}» = min(${vals.join(", ")}) = <b>${Math.min(...vals)}</b> (реально ${real}). Оценка никогда не меньше правды; коллизии только завышают.`, draw(m));
+      }
+      F("Гарантия: с вероятностью ≥ 1 − δ ошибка ≤ ε·N (N — длина потока) при w = ⌈e/ε⌉, d = ⌈ln(1/δ)⌉.", draw({}), "Каждая строка независимо завышает счётчик на ожидаемо N/w за счёт коллизий; по неравенству Маркова вероятность завысить больше чем на eN/w не больше 1/e, а минимум по d строкам ошибается, только если ошиблись все строки.");
     },
   });
 
@@ -450,7 +510,8 @@
         I.tree(g, tr(1, 0, Tn, marks), { x: x0 - cw / 2, y: 90 + E.length * 22, w: cw * Tn + cw, h: 220, boxes: true, bw: 62, r: 14, size: 11 });
         extra && I.caption(g, extra, I.W / 2, 482);
       };
-      F("Сверху — время жизни рёбер. Внизу — дерево отрезков по времени: в вершине список рёбер, которые живы на всём её отрезке.", draw({}));
+      F("Сверху — время жизни рёбер. Внизу — дерево отрезков по времени: в вершине список рёбер, которые живы на всём её отрезке.", draw({}), "Удалять рёбра из DSU нельзя, а добавлять и откатывать последнее добавление — можно. Поэтому каждое ребро кладём в O(log T) вершин, покрывающих его отрезок жизни, и обходим дерево в глубину: на входе в вершину добавляем её рёбра, на выходе — откатываем.");
+      E.forEach((e, i) => { const mm = {}; (function mark(v, l, r) { if (e.b <= l || r <= e.a) return; if (e.a <= l && r <= e.b) { mm[v] = "hatch"; return; } const md = (l + r) >> 1; mark(2 * v, l, md); mark(2 * v + 1, md, r); })(1, 0, Tn); F(`Ребро e${i} (${e.u}-${e.v}) живо на [${e.a}, ${e.b}): кладём в ${Object.keys(mm).length} вершин(ы), покрывающих этот отрезок.`, draw(mm)); });
       const order = [];
       (function dfs(v, l, r) { order.push([v, l, r]); if (r - l > 1) { const m = (l + r) >> 1; dfs(2 * v, l, m); dfs(2 * v + 1, m, r); } })(1, 0, Tn);
       const marks = {};
@@ -472,7 +533,7 @@
   });
 
   def("link-cut-tree", {
-    kind: "пути", input: "7 9 3 5 12", hint: "вершины для access(v) по очереди (дерево из 13 вершин)",
+    kind: "пути", input: "7 9 3 5 12 6", hint: "вершины для access(v) по очереди (дерево из 13 вершин)",
     run(inp, F) {
       const par = [-1, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 7, 8];
       const pref = Array(13).fill(-1); // preferred child
@@ -481,7 +542,8 @@
       F("Дерево разбито на непересекающиеся вертикальные пути. Пока предпочтительных рёбер нет.", draw(new Set()));
       for (const v of seq) {
         const path = new Set(); let u = v; pref[v] = -1;
-        while (u > 0) { path.add(u); pref[par[u]] = u; u = par[u]; }
+        F(`access(${v}): начинаем в ${v}, отрезаем его предпочтительного ребёнка — путь будет заканчиваться в ${v}.`, draw(new Set([v])));
+        while (u > 0) { path.add(u); const old = pref[par[u]]; pref[par[u]] = u; F(`Ребро ${par[u]} → ${u} становится предпочтительным${old >= 0 && old !== u ? ` (раньше у ${par[u]} предпочтительным был ребёнок ${old} — отрезаем)` : ""}.`, draw(new Set([...path, par[u]]))); u = par[u]; }
         path.add(0);
         F(`access(${v}): поднимаемся от ${v} к корню и делаем все рёбра пути предпочтительными (старые предпочтения на пути отрезаются). Путь корень → ${v} теперь в одном splay-дереве.`, draw(path));
       }
@@ -490,7 +552,7 @@
   });
 
   def("divide-and-conquer-for-static-range-queries", {
-    kind: "рекурсия", input: "3 8 2 7 5 1 9 4 6 2 8 3 | 1 5, 6 10, 2 13, 9 11", hint: "массив | запросы суммы l r",
+    kind: "рекурсия", input: "3 8 2 7 5 1 9 4 6 2 8 3 7 1 5 9 | 1 5, 6 10, 2 13, 9 11, 0 3, 4 7, 12 15, 8 14, 3 3, 5 12, 0 15", hint: "массив | запросы суммы l r",
     run(inp, F) {
       const [a0, q0] = inp.split("|"); const a = nums(a0).slice(0, 16), n = a.length;
       const Q = (q0 || "").split(",").map((s) => nums(s)).filter((q) => q.length === 2).map(([l, r]) => [Math.max(0, Math.min(l, r)), Math.min(n - 1, Math.max(l, r))]);
@@ -512,6 +574,7 @@
         const mid = (l + r) >> 1;
         const here = qs.filter(([ql, qr]) => ql <= mid && qr > mid || (l === r));
         F(`Отрезок [${l}, ${r}], середина ${mid}. Считаем суммы от середины влево и вправо (вторая строка). ${here.length ? "Запросы, проходящие через середину: ответ = суффикс слева + префикс справа." : "Через середину запросов нет."}`, draw(l, r, l < r ? mid : -1, here));
+        here.forEach(([ql, qr]) => F(`Запрос [${ql}, ${qr}] проходит через середину ${mid}: суффикс [${ql}, ${mid}] = ${sum(a, ql, mid)} + префикс [${mid + 1}, ${qr}] = ${qr > mid ? sum(a, mid + 1, qr) : 0} = <b>${sum(a, ql, qr)}</b>.`, draw(l, r, l < r ? mid : -1, [[ql, qr]])));
         go(l, mid, qs.filter(([ql, qr]) => qr <= mid && !(l === r)), d + 1);
         go(mid + 1, r, qs.filter(([ql, qr]) => ql > mid), d + 1);
       })(0, n - 1, Q, 0);

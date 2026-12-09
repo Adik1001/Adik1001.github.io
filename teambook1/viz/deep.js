@@ -23,7 +23,7 @@
 
   // ---- binary search: one step to pick mid, one step to move the bound
   def("binary-search", {
-    kind: "массив + предикат", input: "1 3 4 4 7 9 11 15 18 21 25 30 | 11", hint: "отсортированный массив | x: найти lower_bound",
+    kind: "массив + предикат", input: "1 3 4 4 7 9 11 15 18 21 25 30 34 40 | 11", hint: "отсортированный массив | x: найти lower_bound",
     run(inp, F) {
       const [a0, x0] = inp.split("|"); const a = nums(a0, [1, 3, 5]).slice(0, 14).sort((p, q) => p - q), x = nums(x0, [11])[0], n = a.length;
       const draw = (lo, hi, mid, reveal) => (g) => {
@@ -47,14 +47,37 @@
       }
       F(`hi − lo = 1 — непроверенных клеток нет. Ответ <b>hi = ${hi}</b>${hi < n ? ` (a[${hi}] = ${a[hi]})` : " — все элементы меньше x"}. Проверок: ${k} вместо ${n}.`, draw(lo, hi, -1, true),
         `Проверок ровно ⌈log₂(n + 1)⌉ = ${Math.ceil(Math.log2(n + 1))}: каждая делит непроверенный кусок пополам. upper_bound — то же самое с вопросом a[i] > x. Для вещественного ответа делают фиксированное число итераций (60–100), а не сравнивают hi − lo с eps.`);
+      // part 2: binary search on the answer
+      const P = [3, 6, 7, 11, 8, 4, 23], H = 11, mxp = Math.max(...P), hours = (v) => P.reduce((s, p) => s + Math.ceil(p / v), 0);
+      const d2 = (lo, hi, mid) => (g) => {
+        I.title(g, `Бинпоиск по ответу: минимальная скорость v, чтобы прочитать стопки за ${H} часов`);
+        const B = I.bars(g, P, { x: 60, y: 50, w: 420, h: 170, marks: {} });
+        if (mid > 0) P.forEach((p, i) => I.text(g, B.x(i), 262, `⌈${p}/${mid}⌉=${Math.ceil(p / mid)}`, { size: 11 }));
+        const sp = range(1, mxp + 1), cw = Math.min(30, 700 / mxp);
+        I.array(g, sp, { x: 70, y: 300, cw, ch: 30, size: 10, idx: false, label: "v", marks: Object.fromEntries(sp.map((v, i) => [i, v === mid ? "black" : v <= lo ? "dots" : v >= hi ? "hatch" : "light"])) });
+        I.array(g, sp.map((v) => (v <= lo || v >= hi || v === mid ? (hours(v) <= H ? "да" : "нет") : "")), { x: 70, y: 345, cw, ch: 30, size: 8, idx: false, label: "ok?" });
+        if (mid > 0) I.text(g, 650, 130, `часов при v = ${mid}: ${hours(mid)} ${hours(mid) <= H ? "≤" : ">"} ${H}`, { size: 15, bold: true });
+      };
+      F(`Тот же приём для задачи, где массива нет. Стопки книг ${P.join(", ")}, за час читаем не больше v страниц из одной стопки. Какая минимальная v позволяет успеть за ${H} часов?`, d2(0, mxp + 1, 0),
+        "Предикат ok(v) = «за v страниц в час успеваем»: при большей скорости успеваем тем более. Значит, ответы по v выглядят как нет…нет да…да — и границу снова ищем бинпоиском, а ok(v) считаем за O(n). Итого O(n log max).");
+      let L2 = 0, H2 = mxp; k = 0;
+      F(`Стражи: lo = 0 (со скоростью 0 не успеть), hi = ${mxp} (за час — целая стопка, ${P.length} ч ≤ ${H}).`, d2(L2, H2, 0));
+      while (H2 - L2 > 1) {
+        const mid = (L2 + H2) >> 1, ok = hours(mid) <= H; k++;
+        F(`Итерация ${k}: v = ${mid}. Считаем часы: ${P.map((p) => Math.ceil(p / mid)).join(" + ")} = ${hours(mid)}.`, d2(L2, H2, mid));
+        if (ok) H2 = mid; else L2 = mid;
+        F(`${hours(mid)} ${ok ? "≤" : ">"} ${H} → ${ok ? `успеваем, hi = ${mid}` : `не успеваем, lo = ${mid}`}.`, d2(L2, H2, 0));
+      }
+      F(`Ответ: минимальная скорость <b>v = ${H2}</b> (${hours(H2)} ч), при v = ${H2 - 1} нужно ${hours(H2 - 1)} ч.`, d2(L2, H2, H2),
+        "Шаблон «бинпоиск по ответу»: 1) понять, что ответ монотонен; 2) написать ok(x); 3) взять стражи, где ok точно ложен и точно истинен. Так решают «минимальное максимальное», «максимальное минимальное расстояние», «за какое время успеем».");
     },
   });
 
   // ---- baby-step giant-step: every baby step and every giant step
   def("discrete-logarithm", {
-    kind: "шаги младенца / великана", input: "3 13 17", hint: "a b m: a^x ≡ b (mod m), gcd(a, m) = 1",
+    kind: "шаги младенца / великана", input: "2 60 101", hint: "a b m: a^x ≡ b (mod m), gcd(a, m) = 1",
     run(inp, F) {
-      let [a, b, m] = nums(inp, [3, 13, 17]).map((v) => Math.trunc(v)); m = Math.max(2, Math.min(m, 400)); a = md(a, m); b = md(b, m);
+      let [a, b, m] = nums(inp, [2, 60, 101]).map((v) => Math.trunc(v)); m = Math.max(2, Math.min(m, 400)); a = md(a, m); b = md(b, m);
       const n = Math.ceil(Math.sqrt(m));
       const baby = range(n + 1).map((j) => mul(b, pw(a, j, m), m)), an = pw(a, n, m), giant = range(1, n + 1).map((i) => pw(an, i, m));
       const draw = (bj, gi, hitJ) => (g) => {
@@ -74,7 +97,7 @@
         if (j >= 0) {
           const x = (i + 1) * n - j;
           F(`Шаг великана i = ${i + 1}: a^${(i + 1) * n} ≡ ${giant[i]} — есть в таблице при j = ${j}! x = ${i + 1}·${n} − ${j} = <b>${x}</b>. Проверка: ${a}^${x} mod ${m} = ${pw(a, x, m)}.`, draw(n + 1, i, j),
-            "Первое найденное i даёт наименьший ответ: x растёт вместе с i, а внутри одного i мы взяли наибольшее j. Итого O(√m) умножений и O(√m) памяти; с std::map — O(√m log m). Если gcd(a, m) ≠ 1, сначала нужна редукция — она есть в коде тимбука.");
+            "Первое найденное i даёт наименьший ответ: x растёт вместе с i, а внутри одного i мы взяли наибольшее j. Итого O(√m) умножений и O(√m) памяти; с std::map — O(√m log m). Если gcd(a, m) ≠ 1, сначала нужна редукция — она есть в коде раздела.");
           return;
         }
         F(`Шаг великана i = ${i + 1}: a^${(i + 1) * n} ≡ ${giant[i]} — в таблице нет, идём дальше.`, draw(n + 1, i, -1),
@@ -86,9 +109,9 @@
 
   // ---- extended Euclid: the table going down, then the coefficients coming back up
   def("gcd-lcm-and-the-extended-euclidean-algorithm", {
-    kind: "таблица Евклида", input: "240 46", hint: "a b",
+    kind: "таблица Евклида", input: "144 89", hint: "a b",
     run(inp, F) {
-      let [A, B] = nums(inp, [240, 46]).map((v) => Math.abs(Math.trunc(v))); if (!A && !B) A = 1; A = Math.min(A, 1e9); B = Math.min(B, 1e9);
+      let [A, B] = nums(inp, [144, 89]).map((v) => Math.abs(Math.trunc(v))); if (!A && !B) A = 1; A = Math.min(A, 1e9); B = Math.min(B, 1e9);
       const rows = []; { let a = A, b = B; for (;;) { rows.push({ a, b, q: b ? Math.floor(a / b) : null }); if (!b) break; [a, b] = [b, a % b]; } }
       const K = rows.length, G = rows[K - 1].a;
       const draw = (shown, from, cur) => (g) => {
@@ -106,7 +129,7 @@
       }
       rows[K - 1].x = 1; rows[K - 1].y = 0;
       F(`b = 0, значит gcd = <b>${G}</b>. Для пары (${G}, 0) решение очевидно: ${G}·1 + 0·0 = ${G}.`, draw(K, K - 1, K - 1),
-        "Дальше идём по таблице снизу вверх и в каждой строке выражаем решение через решение строки под ней. Так работает рекурсивная версия из тимбука: сначала рекурсия до b = 0, потом пересчёт на выходе.");
+        "Дальше идём по таблице снизу вверх и в каждой строке выражаем решение через решение строки под ней. Так работает рекурсивная версия в коде: сначала рекурсия до b = 0, потом пересчёт на выходе.");
       for (let i = K - 2; i >= 0; i--) {
         const r = rows[i], nx = rows[i + 1]; r.x = nx.y; r.y = nx.x - r.q * nx.y;
         F(`Строка (${r.a}, ${r.b}): x = y′ = ${r.x}, y = x′ − q·y′ = ${nx.x} − ${r.q}·${nx.y} = ${r.y}.`, draw(K, i, i),
@@ -120,9 +143,11 @@
 
   // ---- Miller–Rabin: the squaring chain for every base
   def("primality-trial-division-and-miller-rabin", {
-    kind: "свидетели", input: "561", hint: "нечётное n (до 10⁶)",
+    kind: "свидетели", input: "561 7681", hint: "нечётные n через пробел (до 10⁶)",
     run(inp, F) {
-      let n = Math.trunc(nums(inp, [561])[0]); n = Math.max(5, Math.min(n, 1e6)); if (n % 2 === 0) n++;
+      const list = nums(inp, [561, 7681]).slice(0, 3);
+      for (const n0 of list) {
+      let n = Math.trunc(n0); n = Math.max(5, Math.min(n, 1e6)); if (n % 2 === 0) n++;
       let d = n - 1, s = 0; while (d % 2 === 0) { d /= 2; s++; }
       const bases = [2, 3, 5, 7].filter((a) => a < n), rows = [];
       const lab = (v) => (v === n - 1 ? "−1" : String(v));
@@ -159,7 +184,8 @@
         if (!ok) { F(`Дошли до a^(n−1) = ${r.vals[r.vals.length - 1]} ≠ 1 — n не проходит даже тест Ферма по базе ${a}. Составное.`, draw([i, s])); verdict = false; break; }
       }
       F(verdict ? `Все базы ${bases.join(", ")} согласны: n = ${n} <b>простое</b> (для n < 3,2·10⁹ этих баз достаточно).` : `Итог: n = ${n} <b>составное</b>. База ${rows[rows.length - 1].a} — свидетель.`, draw(),
-        "Для n < 3,4·10¹⁴ хватает баз 2, 3, 5, 7, 11, 13, 17; для всех 64-битных — семь особых баз из кода тимбука. Умножение по модулю 64-битных чисел — через __int128 или mulmod, иначе переполнение.");
+        "Для n < 3,4·10¹⁴ хватает баз 2, 3, 5, 7, 11, 13, 17; для всех 64-битных — семь особых баз из кода раздела. Умножение по модулю 64-битных чисел — через __int128 или mulmod, иначе переполнение.");
+      }
     },
   });
 
@@ -194,46 +220,22 @@
       F(`Следующее простое ${q}: ${q}² = ${q * q} > ${N} — вычеркивать больше нечего. Все оставшиеся числа простые.`, draw(-1, null, true),
         "Любое составное c ≤ N имеет делитель ≤ √c ≤ √N, поэтому к этому моменту оно уже вычеркнуто. Для N до ~10⁷ решето — самый быстрый способ; для отрезка [L, R] с большим R — сегментированное решето: простые до √R вычёркивают кратные внутри окна.");
       F(`Простых до ${N}: <b>${primes.length}</b> (≈ N / ln N = ${Math.round(N / Math.log(N))}). Массив comp[] заодно хранит наименьший простой делитель — с ним факторизация за O(log n).`, draw(-1, null, true));
-    },
-  });
-
-  // ---- LCA with binary lifting: build every table row, then lift step by step
-  def("lowest-common-ancestor", {
-    kind: "двоичные подъёмы", input: "-1 0 0 1 1 2 2 3 4 4 6 7 9 | 11 12", hint: "parent[] (−1 у корня) | u v",
-    run(inp, F) {
-      const [t0, q0] = inp.split("|"); const par = nums(t0, [-1, 0, 0]).map((v) => Math.trunc(v)).slice(0, 16), n = par.length;
-      let root = par.findIndex((p) => p < 0); if (root < 0) { root = 0; par[0] = -1; }
-      let [u, v] = nums(q0, [n - 2, n - 1]).map((x) => Math.max(0, Math.min(n - 1, Math.trunc(x))));
-      const dep = Array(n).fill(0), kids = range(n).map(() => []); par.forEach((p, i) => p >= 0 && p < n && kids[p].push(i));
-      (function go(x, h) { dep[x] = h; kids[x].forEach((c) => go(c, h + 1)); })(root, 0);
-      const LOG = Math.max(1, Math.ceil(Math.log2(Math.max(...dep) + 1)) + 1);
-      const up = range(LOG).map(() => Array(n).fill(0)); par.forEach((p, i) => (up[0][i] = p < 0 ? i : p));
-      for (let j = 1; j < LOG; j++) for (let i = 0; i < n; i++) up[j][i] = up[j - 1][up[j - 1][i]];
-      const draw = (rowsShown, a, b, hl) => (g) => {
-        I.title(g, "up[j][v] — предок вершины v на 2^j уровней выше");
-        I.tree(g, ptree(par, (x) => ({ fill: x === a || x === b ? "black" : x === hl ? "hatch" : x === u || x === v ? "dots" : undefined, sub: "d=" + dep[x] })), { x: 10, y: 50, w: 470, h: 330, r: 15 });
-        const marks = {}; for (const x of [a, b]) if (x >= 0) for (let j = 0; j < rowsShown; j++) marks[j + "," + x] = "dots";
-        I.table(g, up.slice(0, rowsShown).map((r) => r.slice()), { x: 520, y: 80, cw: Math.min(24, 290 / n), ch: 32, rowHead: range(rowsShown).map((j) => "2^" + j), colHead: range(n), size: 10, marks });
-      };
-      F(`Дерево с корнем ${root}; под вершинами — глубина. Найдём LCA(${u}, ${v}) — самого нижнего общего предка.`, draw(0, -1, -1),
-        "Наивно: поднимать глубокую вершину до глубины второй, затем обе по одному шагу до встречи — O(глубины). Двоичные подъёмы делают то же самое прыжками по 2^j, как бинпоиск по высоте подъёма.");
-      for (let j = 0; j < LOG; j++)
-        F(j === 0 ? "Строка 2^0: непосредственный родитель. У корня родителя нет — пишем его самого." : `Строка 2^${j}: up[${j}][v] = up[${j - 1}][ up[${j - 1}][v] ] — два прыжка по 2^${j - 1}.`, draw(j + 1, -1, -1),
-          j === 1 ? "Предок на 2^j выше — это предок на 2^(j−1) выше от предка на 2^(j−1) выше. Строки считаются по возрастанию j: O(n log n) времени и памяти. Корень ссылается на себя, поэтому прыжок «выше корня» безопасно остаётся в корне." : undefined);
-      let a = u, b = v; if (dep[a] < dep[b]) [a, b] = [b, a];
-      const diff = dep[a] - dep[b];
-      F(`Запрос LCA(${u}, ${v}): глубины ${dep[u]} и ${dep[v]}. Поднимем более глубокую вершину ${a} на ${diff} = ${bin(diff)}₂ уровней.`, draw(LOG, a, b),
-        "Разницу глубин раскладываем по битам: прыгаем на 2^j для каждого единичного бита. Прыжков не больше log n.");
-      for (let j = LOG - 1; j >= 0; j--) if ((diff >> j) & 1) { const na = up[j][a]; F(`Бит 2^${j} в разнице: прыжок ${a} → ${na}.`, draw(LOG, na, b, a)); a = na; }
-      if (a === b) { F(`После выравнивания вершины совпали: ${b} — предок ${u === b ? v : u}. LCA = <b>${a}</b>.`, draw(LOG, a, a)); return; }
-      let firstSkip = true;
-      for (let j = LOG - 1; j >= 0; j--) {
-        if (up[j][a] !== up[j][b]) { const na = up[j][a], nb = up[j][b]; F(`2^${j}: предки ${na} и ${nb} различны — общий предок выше. Прыгаем обеими: ${a} → ${na}, ${b} → ${nb}.`, draw(LOG, na, nb)); a = na; b = nb; }
-        else { F(`2^${j}: предки совпадают (${up[j][a]}) — это общий предок, но, может быть, не самый нижний. Не прыгаем.`, draw(LOG, a, b, up[j][a]), firstSkip ? "Мы хотим остановиться <b>прямо под</b> LCA. Прыгаем только когда предки различны: тогда LCA точно выше. После перебора всех j вершины a и b — дети LCA." : undefined); firstSkip = false; }
-      }
-      const l = up[0][a];
-      F(`Теперь ${a} и ${b} — дети общего предка. LCA = родитель = <b>${l}</b>.`, draw(LOG, l, l),
-        `O(log n) на запрос. Расстояние в дереве: dep[u] + dep[v] − 2·dep[lca] = ${dep[u] + dep[v] - 2 * dep[l]}. Если запросов очень много, эйлеров обход + разреженная таблица дают O(1) на запрос.`);
+      let x = 84 <= N ? 84 : N - (N % 2); const fs = [];
+      while (x > 1) { const p = comp[x] || x; fs.push(p); F(`Факторизация через comp[]: comp[${x}] = ${p} → ${x} / ${p} = ${x / p}. Множители: ${fs.join(" · ")}.`, draw(x)); x /= p; }
+      const L = 1000, R2 = 1029, seg = Array(R2 - L + 1).fill(0);
+      const sdraw = (p, fresh) => { const sg = seg.slice(); return (g) => {
+        I.title(g, `Сегментированное решето: окно [${L}, ${R2}], простые до √${R2} ≈ ${Math.floor(Math.sqrt(R2))}`);
+        const cells = range(3).map((r) => range(10).map((c) => L + r * 10 + c));
+        const marks = {}; sg.forEach((v, i) => { const k = Math.floor(i / 10) + "," + (i % 10); if (fresh && fresh.includes(L + i)) marks[k] = "hatch"; else if (v) marks[k] = "light"; });
+        I.table(g, cells, { y: 90, cw: 66, ch: 46, marks, size: 13 });
+        if (p) I.text(g, I.W / 2, 300, `p = ${p}: первое кратное в окне = max(p², ⌈L/p⌉·p) = ${Math.max(p * p, Math.ceil(L / p) * p)}`, { size: 15, bold: true });
+      }; };
+      F(`Когда нужны простые на отрезке [L, R] с большим R, решето до R не помещается в память. Берём окно [${L}, ${R2}].`, sdraw(0),
+        "Сегментированное решето: сначала обычным решетом находим простые до √R, затем каждым из них вычёркиваем кратные только внутри окна. Память O(√R + длина окна), а окна можно обрабатывать по очереди — так считают простые до 10⁹ с кэш-дружественным доступом.");
+      const base = []; for (let v = 2; v * v <= R2; v++) if (!comp[v]) base.push(v);
+      base.forEach((p) => { const fresh = []; for (let j = Math.max(p * p, Math.ceil(L / p) * p); j <= R2; j += p) if (!seg[j - L]) { seg[j - L] = p; fresh.push(j); } F(`Простое ${p}: вычёркиваем ${fresh.join(", ") || "—"}.`, sdraw(p, fresh)); });
+      const left = seg.map((v, i) => (v ? null : L + i)).filter((v) => v !== null);
+      F(`Остались простые окна: <b>${left.join(", ")}</b>.`, sdraw(0));
     },
   });
 
@@ -247,7 +249,7 @@
       const h = [0], pp = [1]; for (let i = 0; i < n; i++) { h.push((h[i] * P + val(s[i])) % M); pp.push((pp[i] * P) % M); }
       const sub = (l, r) => md(h[r] - h[l] * pp[r - l], M);
       const draw = (upto, hl, rngs) => (g) => {
-        I.title(g, `p = ${P}, M = ${M} (в коде тимбука — 2^61 − 1)`);
+        I.title(g, `p = ${P}, M = ${M} (в коде раздела — 2^61 − 1)`);
         const m = {}; (hl || []).forEach(([i, f]) => (m[i] = f));
         I.array(g, s.split(""), { y: 80, marks: m, ranges: rngs, cw: Math.min(52, 700 / (n + 1)) });
         const hm = {}; if (upto > 0) hm[upto] = "black";
@@ -255,6 +257,8 @@
       };
       F(`Буквы → числа: a = 1, b = 2, …, z = 26. Строку читаем как число в системе счисления с основанием p = ${P} по модулю M = ${M}.`, draw(0),
         "Хеш s = s₀·p^(n−1) + s₁·p^(n−2) + … + s_(n−1) (mod M). Равные строки — равные хеши; разные могут совпасть (коллизия) с вероятностью ≈ 1/M на пару. Поэтому M берут огромным (2^61 − 1) или считают два хеша по разным модулям. Буквам дают значения с 1, а не с 0 — иначе «a» и «aa» неразличимы.");
+      F(`Заранее считаем степени: p^k = p^(k−1)·${P} mod ${M}: ${pp.slice(0, 7).join(", ")}, …`, draw(0),
+        "Степени нужны, чтобы «сдвинуть» хеш префикса на нужное число разрядов. Считаются за O(n) один раз вместе с префиксными хешами.");
       for (let i = 0; i < n; i++)
         F(`h[${i + 1}] = h[${i}]·${P} + «${s[i]}» = ${h[i]}·${P} + ${val(s[i])} ≡ ${h[i + 1]}.`, draw(i + 1, [[i, "black"]]),
           i === 0 ? "Префиксные хеши по схеме Горнера: O(n) один раз. Вместе с ними храним степени p^k — они нужны, чтобы «вырезать» подстроку из префикса." : undefined);
@@ -267,15 +271,24 @@
       const eq = sub(l1, r1) === sub(l2, r2) && r1 - l1 === r2 - l2, real = s.slice(l1, r1) === s.slice(l2, r2);
       F(`Хеши ${eq ? "равны" : "различны"} → подстроки ${eq ? "считаем равными" : "различны"}${eq !== real ? " (коллизия! с M = 1009 такое бывает)" : ""}. Сравнение — O(1) после O(n) предподсчёта.`, draw(n, [...range(l1, r1).map((i) => [i, "hatch"]), ...range(l2, r2).map((i) => [i, "dots"])], [[l1, r1 - 1, "1"], [l2, r2 - 1, "2", 1]]),
         "Анти-хеш тесты ломают фиксированное основание и модуль 2^64 (через последовательность Туэ–Морса). Защита — случайное основание p, выбранное при запуске, и модуль 2^61 − 1. С хешами удобно искать LCP двух суффиксов бинпоиском и сравнивать подстроки в DP.");
+      let lo = 0, hi = Math.min(n - l1, n - l2), fb = true;
+      F(`Бонус: LCP суффиксов с позиций ${l1} и ${l2} бинпоиском по длине. Ответ в [0, ${hi}].`, draw(n, [[l1, "hatch"], [l2, "dots"]]),
+        "Если префиксы длины L равны, то равны и все более короткие — свойство монотонно, значит работает бинпоиск. Каждая проверка — сравнение двух хешей за O(1), итого O(log n).");
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1, ok = sub(l1, l1 + mid) === sub(l2, l2 + mid);
+        F(`Длина ${mid}: «${s.slice(l1, l1 + mid)}» vs «${s.slice(l2, l2 + mid)}» — хеши ${ok ? "равны → LCP ≥ " + mid : "различны → LCP < " + mid}.`, draw(n, [...range(l1, l1 + mid).map((i) => [i, "hatch"]), ...range(l2, l2 + mid).map((i) => [i, "dots"])]), fb ? "Берём середину с округлением вверх, чтобы цикл не зациклился при lo + 1 = hi." : undefined);
+        fb = false; if (ok) lo = mid; else hi = mid - 1;
+      }
+      F(`LCP = <b>${lo}</b>: общий префикс «${s.slice(l1, l1 + lo)}». Так же сравнивают две подстроки лексикографически: LCP, затем следующий символ.`, draw(n, range(l1, l1 + lo).map((i) => [i, "black"])));
     },
   });
 
   // ---- sparse table: each level, then the two overlapping blocks of a query
   def("sparse-table", {
-    kind: "таблица", input: "5 2 8 1 9 3 7 4 6 2 | 2 8", hint: "массив | запрос l r (индексы с 0)",
+    kind: "таблица", input: "5 2 8 1 9 3 7 4 6 2 1 8 | 2 8, 0 11, 5 6, 3 4", hint: "массив | запросы l r через запятую (индексы с 0)",
     run(inp, F) {
       const [a0, q0] = inp.split("|"); const a = nums(a0, [5, 2, 8, 1]).slice(0, 12), n = a.length;
-      let [l, r] = nums(q0, [2, 8]).map((x) => Math.max(0, Math.min(n - 1, Math.trunc(x)))); if (l > r) [l, r] = [r, l];
+      const QS = (q0 || "2 8").split(",").map((q) => nums(q)).filter((q) => q.length === 2).slice(0, 4).map((q) => q.map((x) => Math.max(0, Math.min(n - 1, Math.trunc(x)))).sort((x, y) => x - y));
       const K = Math.floor(Math.log2(n)) + 1, st = [a.slice()];
       for (let j = 1; j < K; j++) st.push(range(n - (1 << j) + 1).map((i) => Math.min(st[j - 1][i], st[j - 1][i + (1 << (j - 1))])));
       const draw = (rows, cm, am, rngs) => (g) => {
@@ -290,7 +303,10 @@
         const h = 1 << (j - 1);
         F(`Уровень j = ${j}: отрезок длины ${1 << j} — две половины длины ${h}. Например, st[${j}][0] = min(st[${j - 1}][0], st[${j - 1}][${h}]) = min(${st[j - 1][0]}, ${st[j - 1][h]}) = ${st[j][0]}.`, draw(j + 1, { [j + ",0"]: "black", [j - 1 + ",0"]: "hatch", [j - 1 + "," + h]: "hatch" }, Object.fromEntries(range(Math.min(n, 1 << j)).map((i) => [i, "dots"]))),
           j === 1 ? "Каждая строка считается из предыдущей за O(n): правая половина сдвинута на 2^(j−1). Строк ⌊log₂ n⌋ + 1, итого O(n log n) времени и памяти. Строка j короче на 2^j − 1: отрезок не должен вылезать за массив." : undefined);
+        const li = n - (1 << j);
+        F(`Последняя клетка уровня ${j}: st[${j}][${li}] = min(st[${j - 1}][${li}], st[${j - 1}][${li + h}]) = ${st[j][li]} — отрезок [${li}, ${n - 1}] упирается в конец массива.`, draw(j + 1, { [j + "," + li]: "black", [j - 1 + "," + li]: "hatch", [j - 1 + "," + (li + h)]: "hatch" }, Object.fromEntries(range(li, n).map((i) => [i, "dots"]))));
       }
+      for (const [l, r] of QS) {
       const len = r - l + 1, k = Math.floor(Math.log2(len)), L = st[k][l], R = st[k][r - (1 << k) + 1];
       F(`Запрос min[${l}, ${r}]: длина ${len}, k = ⌊log₂ ${len}⌋ = ${k} — наибольшая степень двойки, не больше длины.`, draw(K, {}, Object.fromEntries(range(l, r + 1).map((i) => [i, "dots"]))),
         "Два куска длины 2^k — от l вправо и от r влево — вместе покрывают [l, r] целиком (ведь 2·2^k > len) и не выходят за его границы. ⌊log₂⌋ берут из предподсчитанного массива или __lg(len).");
@@ -298,15 +314,16 @@
       F(`Правый кусок st[${k}][${r - (1 << k) + 1}] = ${R} покрывает [${r - (1 << k) + 1}, ${r}]. Куски перекрываются — для минимума это не страшно.`, draw(K, { [k + "," + l]: "hatch", [k + "," + (r - (1 << k) + 1)]: "black" }, Object.fromEntries(range(r - (1 << k) + 1, r + 1).map((i) => [i, "hatch"])), [[l, l + (1 << k) - 1, "лево"], [r - (1 << k) + 1, r, "право", 1]]));
       F(`Ответ: min(${L}, ${R}) = <b>${Math.min(L, R)}</b> за O(1).`, draw(K, { [k + "," + l]: "hatch", [k + "," + (r - (1 << k) + 1)]: "hatch" }, { [a.indexOf(Math.min(L, R), l)]: "black" }),
         "Так же устроены LCA через эйлеров обход (минимум глубины) и LCP двух суффиксов через суффиксный массив. Если массив меняется — разреженная таблица не подходит: перестройка O(n log n).");
+      }
     },
   });
 
   // ---- Fenwick tree: what each cell covers, the query path and the update path
   def("fenwick-tree-point-update-prefix-sum-lower-bound", {
-    kind: "интервалы", input: "3 1 4 1 5 9 2 6 5 3 5 8 9 7 9 3 | 13 | 6 +2", hint: "массив (индексация с 1) | префикс r | позиция +дельта",
+    kind: "интервалы", input: "3 1 4 1 5 9 2 6 5 3 5 8 9 7 9 3 | 15 | 5 +2", hint: "массив (индексация с 1) | префикс r | позиция +дельта",
     run(inp, F) {
       const [a0, r0, u0] = inp.split("|"); const a = [0, ...nums(a0, [3, 1, 4, 1]).slice(0, 16)], n = a.length - 1;
-      const r = Math.max(1, Math.min(n, Math.trunc(nums(r0, [13])[0]))); const [p0, d0] = nums((u0 || "6 +2").replace("+", " "), [6, 2]); const p = Math.max(1, Math.min(n, Math.trunc(p0))), dl = d0;
+      const r = Math.max(1, Math.min(n, Math.trunc(nums(r0, [15])[0]))); const [p0, d0] = nums((u0 || "5 +2").replace("+", " "), [5, 2]); const p = Math.max(1, Math.min(n, Math.trunc(p0))), dl = d0;
       const t = Array(n + 1).fill(0); for (let i = 1; i <= n; i++) for (let j = i; j <= n; j += lowbit(j)) t[j] += a[i];
       const W = Math.ceil(Math.log2(n + 1));
       const draw = (tm, am, rngs, tt) => { const T = (tt || t).slice(); return (g) => {
@@ -336,101 +353,12 @@
         i += lb; step++;
       }
       F(`i > ${n} — стоп. Изменились ${step} ячеек. Обе операции — O(log n), память n + 1, константа меньше, чем у дерева отрезков.`, draw({}, { [p - 1]: "hatch" }, [], t2),
-        "Спуск по Фенвику (найти наименьшее r с префиксной суммой ≥ s) идёт по степеням двойки сверху вниз за O(log n) — см. lower_bound в коде тимбука. Для прибавления на отрезке и суммы на отрезке используют два Фенвика.");
-    },
-  });
-
-  // ---- binomials mod p: factorials, one Fermat inverse, inverse factorials backwards
-  def("binomial-coefficients-modulo-a-prime", {
-    kind: "факториалы", input: "8 3 | 13", hint: "n k | простое p",
-    run(inp, F) {
-      const [nk, p0] = inp.split("|"); let [n, k] = nums(nk, [8, 3]).map((x) => Math.max(0, Math.trunc(x))); n = Math.min(n, 14); k = Math.min(k, n);
-      const p = Math.max(2, Math.trunc(nums(p0, [13])[0]));
-      const f = [1]; for (let i = 1; i <= n; i++) f.push(mul(f[i - 1], i, p));
-      const inv = Array(n + 1).fill("");
-      const draw = (fu, iu, hl) => (g) => {
-        I.title(g, `C(n, k) = n! · (k!)⁻¹ · ((n−k)!)⁻¹ mod ${p}`);
-        const marks = {}; (hl || []).forEach(([r, c, m]) => (marks[r + "," + c] = m));
-        I.table(g, [range(n + 1), f.map((v, i) => (i <= fu ? v : "")), inv.map((v, i) => (i >= iu ? v : ""))], { y: 120, cw: Math.min(56, 680 / (n + 1)), ch: 46, rowHead: ["i", "i! mod p", "(i!)⁻¹"], marks, size: 14 });
-      };
-      F(`Нужно C(${n}, ${k}) по простому модулю ${p}. Делить по модулю нельзя, но можно умножать на обратный элемент.`, draw(-1, n + 1),
-        "p простое, поэтому у любого x ≢ 0 есть обратный: x^(p−2) (малая теорема Ферма: x^(p−1) ≡ 1). Предподсчёт факториалов и обратных факториалов до N — O(N), после этого каждый C(n, k) — O(1).");
-      if (n >= p) { F(`n = ${n} ≥ p = ${p}: n! делится на p и равен 0 по модулю — формула ломается. Нужна теорема Люка: C(n, k) = ∏ C(nᵢ, kᵢ) по цифрам в системе счисления p.`, draw(n, n + 1)); return; }
-      F(`f[0] = 1, f[i] = f[i−1]·i mod ${p}: ${f.join(", ")}.`, draw(n, n + 1, range(n + 1).map((i) => [1, i, i === n ? "black" : "dots"])));
-      inv[n] = pw(f[n], p - 2, p);
-      F(`Обратный к f[${n}] = ${f[n]}: возводим в степень p − 2 = ${p - 2}. ${f[n]}^${p - 2} mod ${p} = ${inv[n]} (проверка: ${f[n]}·${inv[n]} mod ${p} = ${mul(f[n], inv[n], p)}).`, draw(n, n, [[1, n, "hatch"], [2, n, "black"]]),
-        "Одно возведение в степень за O(log p) вместо n штук. Остальные обратные факториалы получаем назад одним умножением каждый.");
-      for (let i = n; i >= 1; i--) inv[i - 1] = mul(inv[i], i, p);
-      F(`Идём назад: (i−1)!⁻¹ = (i!)⁻¹ · i. Получаем ${inv.join(", ")}.`, draw(n, 0, range(n + 1).map((i) => [2, i, i === 0 ? "black" : "dots"])),
-        "Почему так: 1/(i−1)! = i / i!. Все обратные факториалы — за O(n) после одного возведения в степень. А обратные к самим числам: i⁻¹ = (i!)⁻¹ · (i−1)!.");
-      const c = mul(mul(f[n], inv[k], p), inv[n - k], p);
-      let exact = 1n; for (let i = 0; i < k; i++) exact = (exact * BigInt(n - i)) / BigInt(i + 1);
-      F(`C(${n}, ${k}) = f[${n}]·inv[${k}]·inv[${n - k}] = ${f[n]}·${inv[k]}·${inv[n - k]} mod ${p} = <b>${c}</b>. Точное значение ${exact} mod ${p} = ${Number(exact % BigInt(p))} — совпадает.`, draw(n, 0, [[1, n, "black"], [2, k, "black"], [2, n - k, "black"]]));
-    },
-  });
-
-  // ---- Bellman–Ford: every relaxation of the first phase, then whole phases, then the n-th check
-  def("bellman-ford-negative-cycles-spfa-johnson", {
-    kind: "фазы релаксации", input: "0>1:6 0>2:7 1>3:5 1>4:-4 2>3:-3 2>4:9 3>1:-2 4>0:2 4>3:7", hint: "дуги u>v:вес; старт 0",
-    run(inp, F) {
-      const E = V.edges(inp).filter((e) => e.w !== undefined).slice(0, 14);
-      const n = Math.max(2, ...E.map((e) => Math.max(e.u, e.v) + 1)); if (n > 8) return F("Не больше 8 вершин.", () => {});
-      const pos = V.circ(n, 300, 230, 165);
-      const d = Array(n).fill(Infinity), par = Array(n).fill(-1); d[0] = 0;
-      const show = (x) => (x === Infinity ? INF : x);
-      const draw = (hlE, hlV, tree) => { const D = d.slice(), Pr = par.slice(); return (g) => {
-        I.title(g, "Bellman–Ford: n − 1 фаз, в каждой — все рёбра");
-        I.graph(g, pos.map((p, i) => ({ ...p, label: i, fill: i === hlV ? "black" : D[i] === Infinity ? "light" : i === 0 ? "hatch" : undefined, top: show(D[i]) })),
-          E.map((e, k) => ({ ...e, dir: true, label: e.w, bold: k === hlE || (tree && Pr[e.v] === e.u && D[e.u] + e.w === D[e.v]), dash: k !== hlE && hlE >= 0 })), { r: 20 });
-        I.table(g, [range(n), D.map(show)], { x: 560, y: 340, cw: 30, ch: 34, rowHead: ["v", "d"], size: 12, marks: hlV >= 0 ? { ["1," + hlV]: "black" } : {} });
-      }; };
-      F(`d[0] = 0, остальные ∞. Отрицательные веса есть (${E.filter((e) => e.w < 0).length} шт.), поэтому Дейкстра не подходит.`, draw(-1, 0),
-        "Кратчайший путь без отрицательных циклов простой, в нём ≤ n − 1 рёбер. После k-й фазы d[v] не больше длины лучшего пути из ≤ k рёбер (индукция по k). Значит, n − 1 фаз достаточно — при любых знаках весов.");
-      for (let ph = 1; ph < n; ph++) {
-        const changed = [];
-        E.forEach((e, k) => {
-          const was = d[e.v], cand = d[e.u] + e.w, ok = d[e.u] !== Infinity && cand < d[e.v];
-          if (ok) { d[e.v] = cand; par[e.v] = e.u; changed.push(e.v); }
-          if (ph === 1) F(`Фаза 1, ребро ${e.u}→${e.v} (${e.w}): ${d[e.u] === Infinity && !ok ? `d[${e.u}] = ∞ — пропускаем.` : `${show(d[e.u])} + ${e.w} = ${cand} ${ok ? `< ${show(was)} — улучшаем d[${e.v}] = ${cand}.` : `≥ ${show(was)} — не лучше.`}`}`, draw(k, ok ? e.v : -1),
-            k === 0 ? "Релаксация: если через u до v короче, обновляем d[v] и запоминаем parent[v] = u. Порядок рёбер влияет только на скорость: улучшение может «пробежать» по цепочке за одну фазу." : undefined);
-        });
-        if (ph > 1) F(changed.length ? `Фаза ${ph}: улучшены d[${[...new Set(changed)].join("], d[")}].` : `Фаза ${ph}: ни одного улучшения — дальше ничего не изменится, останавливаемся раньше.`, draw(-1, -1),
-          !changed.length ? "Ранняя остановка: если за фазу ничего не изменилось, следующие фазы видят те же d. SPFA развивает идею — релаксирует только из вершин, чьи d менялись (очередь), но в худшем случае остаётся O(nm)." : undefined);
-        if (ph > 1 && !changed.length) break;
-      }
-      const bad = E.findIndex((e) => d[e.u] !== Infinity && d[e.u] + e.w < d[e.v]);
-      F(bad >= 0 ? `Проверочная n-я фаза: ребро ${E[bad].u}→${E[bad].v} всё ещё улучшает — есть отрицательный цикл, достижимый из 0.` : "Проверочная n-я фаза: улучшений нет — отрицательных циклов, достижимых из 0, нет. Жирные рёбра — дерево кратчайших путей.", draw(bad, -1, bad < 0),
-        "Если на n-й фазе что-то улучшилось, нашёлся путь из n рёбер лучше всех путей из ≤ n − 1 рёбер — значит, в нём есть цикл отрицательного веса. Чтобы получить сам цикл, от улучшенной вершины n раз идут по parent (так точно попадём на цикл) и затем обходят его. Джонсон: Bellman–Ford один раз даёт потенциалы, после которых веса неотрицательны и работает Дейкстра.");
-    },
-  });
-
-  // ---- tree diameter: BFS layer by layer twice, path, center
-  def("tree-diameter-center-isomorphism", {
-    kind: "два BFS", input: "0-1 1-2 2-3 1-4 4-5 5-6 4-7 7-8 0-9", hint: "рёбра дерева",
-    run(inp, F) {
-      const E = V.edges(inp).slice(0, 18); const n = Math.max(2, ...E.map((e) => Math.max(e.u, e.v) + 1)); const adj = range(n).map(() => []); E.forEach((e) => { adj[e.u].push(e.v); adj[e.v].push(e.u); });
-      const bfs = (s) => { const d = Array(n).fill(-1), p = Array(n).fill(-1), layers = []; d[s] = 0; let q = [s]; while (q.length) { layers.push(q); const nq = []; for (const x of q) for (const y of adj[x]) if (d[y] < 0) { d[y] = d[x] + 1; p[y] = x; nq.push(y); } q = nq; } return { d, p, layers }; };
-      const par0 = bfs(0).p.map((x, i) => (i === 0 ? -1 : x));
-      const draw = (dist, fills, path) => (g) => {
-        I.title(g, "Диаметр дерева: два обхода в ширину");
-        const onPath = new Set(); if (path) for (let i = 1; i < path.length; i++) { onPath.add(path[i - 1] + "," + path[i]); onPath.add(path[i] + "," + path[i - 1]); }
-        I.tree(g, ptree(par0, (x) => ({ fill: fills[x], sub: dist && dist[x] >= 0 ? "d=" + dist[x] : undefined, edgeBold: par0[x] >= 0 && onPath.has(x + "," + par0[x]) })), { x: 40, y: 50, w: 740, h: 330, r: 17 });
-      };
-      F("Диаметр — самый длинный путь между двумя вершинами дерева. Его можно найти двумя BFS (или DFS).", draw(null, {}),
-        "Почему работает: самая дальняя вершина от <b>любой</b> стартовой — конец некоторого диаметра (доказывается от противного: иначе нашёлся бы путь длиннее диаметра). Второй обход из этого конца находит длину диаметра и второй конец.");
-      const A = bfs(0), fA = {};
-      A.layers.forEach((L, k) => { L.forEach((x) => (fA[x] = k === A.layers.length - 1 ? "hatch" : "dots")); F(`BFS из 0, слой ${k}: ${L.join(", ")} (расстояние ${k}).`, draw(A.d.map((x, i) => (A.layers.slice(0, k + 1).flat().includes(i) ? x : -1)), { ...fA, 0: "black" })); });
-      const u = A.layers[A.layers.length - 1][0];
-      F(`Дальше всех от 0 — вершина u = ${u} (расстояние ${A.d[u]}). Это один конец диаметра.`, draw(A.d, { [u]: "black" }));
-      const B = bfs(u), fB = {};
-      B.layers.forEach((L, k) => { L.forEach((x) => (fB[x] = "dots")); F(`BFS из u = ${u}, слой ${k}: ${L.join(", ")}.`, draw(B.d.map((x, i) => (B.layers.slice(0, k + 1).flat().includes(i) ? x : -1)), { ...fB, [u]: "black" })); });
-      const v = B.layers[B.layers.length - 1][0], D = B.d[v];
-      const path = [v]; while (path[path.length - 1] !== u) path.push(B.p[path[path.length - 1]]);
-      F(`Дальше всех от u — v = ${v}. Диаметр = <b>${D}</b> рёбер. Путь восстанавливаем по родителям второго BFS: ${path.join(" → ")}.`, draw(B.d, Object.fromEntries(path.map((x) => [x, x === u || x === v ? "black" : "hatch"])), path),
-        "Для взвешенного дерева то же самое, но вместо BFS — DFS с суммой весов. Альтернатива одним DFS: для каждой вершины две самые длинные ветви вниз, диаметр = max их суммы (это заодно ДП на деревьях).");
-      const c = D % 2 === 0 ? [path[D / 2]] : [path[(D - 1) / 2], path[(D + 1) / 2]];
-      F(`Центр — середина диаметра: ${c.join(" и ")}. Расстояние от центра до самой дальней вершины = ⌈D / 2⌉ = ${Math.ceil(D / 2)}.`, draw(null, Object.fromEntries([...path.map((x) => [x, "dots"]), ...c.map((x) => [x, "black"])]), path),
-        "Центр (одна или две соседние вершины) минимизирует максимальное расстояние до остальных. Он нужен для изоморфизма деревьев: подвешиваем оба дерева за центры и сравниваем канонические коды поддеревьев (AHU), отсортированные у каждой вершины.");
+        "Спуск по Фенвику (найти наименьшее r с префиксной суммой ≥ s) идёт по степеням двойки сверху вниз за O(log n). Для прибавления на отрезке и суммы на отрезке используют два Фенвика.");
+      const tot = a.slice(1).reduce((x, y) => x + y, 0) + dl, S = Math.ceil(tot / 2); let pos = 0, rem = S, pw2 = 1; while (pw2 * 2 <= n) pw2 *= 2;
+      F(`lower_bound(${S}): ищем наименьшее r, у которого сумма a[1..r] ≥ ${S}. Спускаемся по степеням двойки от ${pw2}.`, draw({}, {}, [], t2), "Идём как по бинарному поиску, но без вызовов sum: пока t[pos + 2^k] < оставшегося, «перешагиваем» этот блок — его сумма уже точно меньше нужной. Работает, если все элементы ≥ 0.");
+      for (; pw2 >= 1; pw2 >>= 1) { const nx = pos + pw2; if (nx <= n && t2[nx] < rem) { rem -= t2[nx]; pos = nx; F(`Шаг 2^k = ${pw2}: t[${nx}] = ${t2[nx]} < ${rem + t2[nx]} — перешагиваем, pos = ${pos}, осталось набрать ${rem}.`, draw({ [nx - 1]: "black" }, Object.fromEntries(range(0, pos).map((k) => [k, "dots"])), [], t2)); } else F(`Шаг 2^k = ${pw2}: ${nx > n ? `${nx} > n` : `t[${nx}] = ${t2[nx]} ≥ ${rem}`} — не шагаем.`, draw(nx <= n ? { [nx - 1]: "hatch" } : {}, Object.fromEntries(range(0, pos).map((k) => [k, "dots"])), [], t2)); }
+      F(`Сумма на отрезке [l, r] = sum(r) − sum(l − 1): например, [5, ${r}] = sum(${r}) − sum(4) — два прохода по O(log n).`, draw({}, Object.fromEntries(range(4, r).map((k) => [k, "hatch"])), [], t2));
+      F(`Ответ lower_bound: r = <b>${pos + 1}</b> (префикс до ${pos} меньше ${S}, а с a[${pos + 1}] уже ≥).`, draw({ [pos]: "black" }, Object.fromEntries(range(0, pos + 1).map((k) => [k, "hatch"])), [], t2));
     },
   });
 
