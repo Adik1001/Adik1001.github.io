@@ -270,3 +270,14 @@ kbd { font: 600 11px var(--mono); border: 1px solid var(--rule2); border-bottom-
 .prose { font-family: var(--read); font-size: 16px; line-height: 1.65; }
 @media (max-width: 1120px) { .explain { grid-template-columns: 1fr; } }
 @media (max-width: 820px) { .read { padding: 6px 16px 18px; font-size: 16px; } .exh { padding: 14px 16px 12px; } }
+
+/* ---------- «Зачем это нужно» */
+.why { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; background: var(--ink); color: #f4f1ea; border-radius: 14px; padding: 18px 24px; margin: 6px 0 18px; position: relative; overflow: hidden; }
+.why::after { content: ""; position: absolute; right: -40px; top: -40px; width: 110px; height: 110px; background: var(--red); transform: rotate(45deg); opacity: .9; }
+.why .wl { font: 900 15px/1.05 var(--sans); text-transform: uppercase; letter-spacing: -.01em; background: var(--red); color: #fff; padding: 8px 11px; transform: rotate(-4deg); margin-top: 2px; }
+.why .wt { font: 400 17px/1.6 var(--read); position: relative; z-index: 1; padding-right: 40px; }
+.why .wt p { margin: 0; }
+.why .wt b { color: #fff; font-weight: 650; }
+.why .wu { margin-top: 8px; font-size: 15px; color: #cfcac0; }
+.why .wu b { font: 700 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--red); margin-right: 4px; }
+@media (max-width: 820px) { .why { grid-template-columns: 1fr; gap: 10px; padding: 16px; } .why .wl { justify-self: start; } .why .wt { font-size: 16px; padding-right: 0; } }

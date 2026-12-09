@@ -80,7 +80,7 @@
 
   function about() {
     $("#main").innerHTML = `<div class="about"><div class="kick">02 · О проекте</div><h1>Как читать<br>схемы<i>.</i></h1><div class="prose">
-      <p>У каждого раздела два объяснения рядом: <b>«для чайников»</b> — на простом языке, с бытовыми аналогиями и без формул, и <b>«теория»</b> — определения, формулы, доказательство идеи и сложность. Ниже — код на C++ и пошаговая изометрическая анимация.</p>
+      <p>Над каждым разделом — плашка <b>«Зачем это нужно»</b>: какую проблему решает приём и в каких задачах он встречается. Дальше два объяснения рядом: <b>«для чайников»</b> — на простом языке, с бытовыми аналогиями и без формул, и <b>«теория»</b> — определения, формулы, доказательство идеи и сложность. Ниже — код на C++ и пошаговая изометрическая анимация.</p>
       <p><b>Слева</b> — сцена из брусков: ячейки массивов лежат на подносе с индексами, вершины графов стоят на полу, деревья и графики функций стоят вертикально. Между шагами бруски переезжают, активный поднимается и подсвечивается красным, новые падают сверху, рёбра прорисовываются.</p>
       <p><b>Справа</b> — история шага: короткий заголовок, объяснение и, на важных шагах, блок <b>«Разбор шага»</b> — почему алгоритм делает именно это, какой инвариант держится, где обычно ошибаются. Такие шаги отмечены красной точкой на шкале шагов.</p>
       <p>Обозначения: <b>красный</b> — текущий элемент, <b>штриховка</b> — обрабатывается или входит в ответ, <b>точки</b> — уже обработано, <b>пунктир</b> — удалённое или рассматриваемое.</p>
@@ -101,16 +101,19 @@
     const head = `<div class="lhead"><div><div class="kick">${esc(chName(c))} · ${String(s.si + 1).padStart(2, "0")}/${String(c.sections.length).padStart(2, "0")}</div><h1>${esc(s.title)}</h1><div class="en">${esc(s.en)}</div></div>
         <a class="chip" href="#"><span class="b">${chNum(c).padStart(2, "0")}</span><div><b>${esc(chName(c))}</b><small>раздел ${s.si + 1} из ${c.sections.length}</small></div></a></div>`;
     const ex = (window.EX || {})[s.id] || {};
+    const wy = (window.WHY || {})[s.id];
+    const why = wy ? `<div class="why"><span class="wl">Зачем<br>это нужно</span><div class="wt"><p>${wy[0]}</p>${wy[1] ? `<div class="wu"><b>Где пригодится:</b> ${wy[1]}</div>` : ""}</div></div>` : "";
     const theory = `<section class="explain">
         <div class="excol easy"><div class="exh"><span class="exn">A</span><div><b>Объяснение для чайников</b><small>простыми словами, без формул</small></div></div><div class="read">${ex.easy || ""}</div></div>
         <div class="excol theo"><div class="exh"><span class="exn">B</span><div><b>Теория</b><small>определения, формулы, сложность</small></div></div><div class="read">${ex.theory || ""}${s.html ? `<div class="notes"><div class="nh">Коротко для контеста</div>${s.html}</div>` : ""}</div></div>
       </section>`;
     const pager = `<div class="pager">${prev ? `<a href="#${prev.id}"><small>← назад</small><span>${esc(prev.title)}</span></a>` : "<span></span>"}
         ${next ? `<a class="next" href="#${next.id}"><small>далее →</small><span>${esc(next.title)}</span></a>` : "<span></span>"}</div>`;
-    $("#main").innerHTML = !spec ? `${head}${theory}<div class="textonly">${codes}</div>${pager}` : `
+    $("#main").innerHTML = !spec ? `${head}${why}${theory}<div class="textonly">${codes}</div>${pager}` : `
       <div class="lesson">
         <div class="lmain">
           ${head}
+          ${why}
           <div class="card stagecard">
             <div class="stage fill" id="stage"></div><div class="corner"></div>
 
