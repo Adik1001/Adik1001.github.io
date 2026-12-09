@@ -11,6 +11,7 @@
   const chName = (c) => c.title.replace(/^\d+\.\s*/, "");
 
   // ---------- sidebar
+  const openCh = new Set(); // chapters the reader has expanded; all start collapsed
   function sidebar(filter = "") {
     const f = filter.trim().toLowerCase();
     const cur = location.hash.replace(/^#\/?/, "");
@@ -18,12 +19,16 @@
     TB.forEach((c) => {
       const items = c.sections.filter((s) => !f || s.title.toLowerCase().includes(f) || s.en.toLowerCase().includes(f));
       if (!items.length) return;
-      h += `<div class="chap${f ? "" : ""}"><div class="ch"><span class="n">${chNum(c)}</span>${esc(chName(c))}</div><ul>`;
+      const k = chNum(c), open = f || openCh.has(k);
+      h += `<div class="chap${open ? "" : " closed"}" data-ch="${k}"><div class="ch" role="button" tabindex="0" aria-expanded="${open ? "true" : "false"}"><span class="n">${k}</span><span class="cn">${esc(chName(c))}</span><span class="cc">${items.length}</span><span class="car" aria-hidden="true"></span></div><ul>`;
       for (const s of items) h += `<li><a href="#${s.id}" class="${s.id === cur ? "on" : ""}">${esc(s.title)}${V.has(s.id) ? "" : '<span class="nv">текст</span>'}</a></li>`;
       h += "</ul></div>";
     });
     $("#side").innerHTML = h || '<p style="padding:0 18px">Ничего не найдено.</p>';
-    $("#side").querySelectorAll(".ch").forEach((e) => (e.onclick = () => e.parentElement.classList.toggle("closed")));
+    $("#side").querySelectorAll(".ch").forEach((e) => {
+      const toggle = () => { const box = e.parentElement, k = box.dataset.ch, closed = box.classList.toggle("closed"); e.setAttribute("aria-expanded", closed ? "false" : "true"); if (!f) closed ? openCh.delete(k) : openCh.add(k); };
+      e.onclick = toggle; e.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(); } };
+    });
     const on = $("#side a.on"); if (on && !f) on.scrollIntoView({ block: "nearest" });
   }
 
@@ -237,6 +242,7 @@
     clearTimeout(timer); keyHandler = null;
     const id = location.hash.replace(/^#\/?/, "");
     $("#side").classList.remove("open");
+    if (byId[id]) openCh.add(chNum(byId[id].ch));
     if (!id) home(); else if (id === "about") about(); else if (byId[id]) page(byId[id]); else home();
     sidebar($("#q").value);
   }

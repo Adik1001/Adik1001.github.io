@@ -45,6 +45,15 @@ kbd { font: 600 11px var(--mono); border: 1px solid var(--rule2); border-bottom-
 .side li a.on::before { content: ""; position: absolute; left: 28px; top: 50%; width: 8px; height: 8px; margin-top: -4px; background: var(--red); border-radius: 50%; }
 .side li a .nv { font: 600 9px var(--mono); border: 1px solid var(--rule2); border-radius: 99px; padding: 0 5px; margin-left: 5px; color: var(--muted); text-transform: uppercase; }
 .side .closed ul { display: none; }
+.side .ch { align-items: center; padding-right: 16px; user-select: none; }
+.side .ch .cn { flex: 1; }
+.side .ch .cc { font: 600 10px var(--mono); color: var(--muted); }
+.side .ch .car { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: -3px 2px 0 4px; transition: transform .15s; }
+.side .closed .ch .car { transform: rotate(-45deg); margin-top: 0; }
+.side .chap { border-bottom: 1px solid var(--rule); }
+.side .chap:not(.closed) .ch { color: var(--ink); }
+.side .chap:not(.closed) ul { padding-bottom: 10px; }
+.side .ch:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 .main { padding: 22px 26px 70px; min-width: 0; }
 
 /* ---------- shared bits */
